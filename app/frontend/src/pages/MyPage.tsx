@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Heart, LogOut, FileText, Calendar, ChevronRight, User, RefreshCw, CheckCircle, XCircle, Clock, Wifi, WifiOff, Trash2, BarChart3, TrendingUp, Activity, Sparkles, GitCompareArrows, MessageCircle, Bot, Star, CreditCard, Receipt, Crown, ShieldCheck, Bell, BellRing, CheckCheck, Eye, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Heart, LogOut, FileText, Calendar, ChevronRight, User, RefreshCw, CheckCircle, XCircle, Clock, Wifi, WifiOff, Trash2, BarChart3, TrendingUp, Activity, Sparkles, GitCompareArrows, MessageCircle, Bot, Star, CreditCard, Receipt, Crown, ShieldCheck, Bell, BellRing, CheckCheck, Eye, AlertTriangle, Gift } from "lucide-react";
 import { createClient } from "@metagptx/web-sdk";
 import { toast } from "sonner";
 import LoginModal from "@/components/LoginModal";
@@ -134,7 +134,7 @@ export default function MyPage() {
   if (draftAnswersRaw) {
     try {
       draftCount = Object.keys(JSON.parse(draftAnswersRaw)).length;
-    } catch {}
+    } catch { }
   }
 
   useEffect(() => {
@@ -160,7 +160,7 @@ export default function MyPage() {
         setUser(null);
         setOrders([]);
         setActivePlan(null);
-        await loadDiagnoses(false).catch(() => {});
+        await loadDiagnoses(false).catch(() => { });
         setLoading(false);
         return;
       }
@@ -202,7 +202,7 @@ export default function MyPage() {
           loadOrders(),
           loadActivePlan(),
           loadNotifications(),
-        ]).catch(() => {});
+        ]).catch(() => { });
         // Auto-cleanup old logs (30+ days) once per session
         if (!autoCleanupDoneRef.current) {
           autoCleanupDoneRef.current = true;
@@ -212,13 +212,13 @@ export default function MyPage() {
         setUser(null);
         setOrders([]);
         setActivePlan(null);
-        await loadDiagnoses(false).catch(() => {});
+        await loadDiagnoses(false).catch(() => { });
       }
     } catch {
       setUser(null);
       setOrders([]);
       setActivePlan(null);
-      await loadDiagnoses(false).catch(() => {});
+      await loadDiagnoses(false).catch(() => { });
     } finally {
       setLoading(false);
     }
@@ -262,7 +262,7 @@ export default function MyPage() {
       let localItems: any[] = [];
       try {
         localItems = JSON.parse(localStr);
-      } catch {}
+      } catch { }
 
       const lastDiagStr = localStorage.getItem("heartsync_last_diagnosis");
       if (lastDiagStr) {
@@ -271,7 +271,7 @@ export default function MyPage() {
           if (!localItems.some((item) => String(item.id) === String(lastDiag.id))) {
             localItems.unshift(lastDiag);
           }
-        } catch {}
+        } catch { }
       }
 
       // Merge and deduplicate by id (filtering out deleted IDs across devices)
@@ -378,7 +378,7 @@ export default function MyPage() {
     try {
       const stored = localStorage.getItem("heartsync_orders");
       if (stored) localOrders = JSON.parse(stored);
-    } catch {}
+    } catch { }
 
     const orderMap = new Map<string, any>();
     for (const o of localOrders) {
@@ -446,7 +446,7 @@ export default function MyPage() {
             };
           }
         }
-      } catch {}
+      } catch { }
     }
 
     if (planData) {
@@ -645,7 +645,7 @@ export default function MyPage() {
       // 2. Delete from server if numeric / server ID
       try {
         await client.entities.diagnoses.delete({ id: String(id) });
-      } catch {}
+      } catch { }
 
       setDiagnoses((prev) => prev.filter((d) => String(d.id) !== String(id)));
       toast.success("진단 기록이 삭제되었습니다.");
@@ -765,6 +765,52 @@ export default function MyPage() {
           )}
         </div>
 
+        {/* ── Active 2-Person Gift Ticket Banner (Top of MyPage for Instant Mobile Access) ── */}
+        {(() => {
+          const paidGiftOrder = orders.find(
+            (o) =>
+              o &&
+              o.status === "paid" &&
+              String(o.order_id || "").startsWith("order_gift_")
+          );
+          const ticketId = paidGiftOrder?.order_id
+            ? String(paidGiftOrder.order_id).replace(/^order_/, "")
+            : user
+            ? localStorage.getItem("heartsync_claimed_gift_ticket") || ""
+            : "";
+          if (!ticketId) return null;
+
+          return (
+            <div className="mt-4 bg-gradient-to-br from-pink-500 via-rose-500 to-purple-600 rounded-2xl p-5 text-white shadow-lg space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center flex-shrink-0">
+                  <Gift className="w-6 h-6 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <span className="inline-block px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-black tracking-wider uppercase mb-0.5">
+                    보유 중인 2인 선물권
+                  </span>
+                  <h3 className="text-base font-extrabold leading-snug">
+                    커플 듀얼 매칭 패키지 (2인) 티켓
+                  </h3>
+                </div>
+              </div>
+              <p className="text-xs text-pink-50 leading-relaxed">
+                아래 버튼을 누르면 <strong>연인 카카오톡 전송 버튼</strong>과 <strong>내 휴대폰 무료 진단 시작 버튼</strong>이 있는 선물 티켓 화면으로 바로 이동합니다.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate(`/gift/${ticketId}`)}
+                className="w-full py-3.5 rounded-xl bg-[#FEE500] hover:bg-[#FDD835] text-[#381E1F] font-black text-sm shadow-md active:scale-98 transition-all flex items-center justify-center gap-2"
+              >
+                <Gift className="w-4 h-4" />
+                <span>🎁 모바일 선물 티켓 바로 열기</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          );
+        })()}
+
         {/* Notifications Section */}
         {user && notifications.length > 0 && (
           <div className="mt-6">
@@ -790,9 +836,8 @@ export default function MyPage() {
                   ({notifications.length}건)
                 </span>
                 <ChevronRight
-                  className={`w-4 h-4 text-gray-400 transition-transform ${
-                    notificationsExpanded ? "rotate-90" : ""
-                  }`}
+                  className={`w-4 h-4 text-gray-400 transition-transform ${notificationsExpanded ? "rotate-90" : ""
+                    }`}
                 />
               </button>
               {unreadNotifCount > 0 && (
@@ -823,9 +868,8 @@ export default function MyPage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between mb-0.5">
                           <p
-                            className={`text-xs font-semibold truncate pr-2 ${
-                              notif.is_read ? "text-gray-500" : "text-gray-800"
-                            }`}
+                            className={`text-xs font-semibold truncate pr-2 ${notif.is_read ? "text-gray-500" : "text-gray-800"
+                              }`}
                           >
                             {notif.title}
                           </p>
@@ -834,9 +878,8 @@ export default function MyPage() {
                           )}
                         </div>
                         <p
-                          className={`text-[11px] leading-relaxed ${
-                            notif.is_read ? "text-gray-400" : "text-gray-600"
-                          }`}
+                          className={`text-[11px] leading-relaxed ${notif.is_read ? "text-gray-400" : "text-gray-600"
+                            }`}
                         >
                           {notif.message}
                         </p>
@@ -1198,6 +1241,16 @@ export default function MyPage() {
                             {formatCurrency(order.amount, order.currency || "krw")}
                           </span>
                         </div>
+                        {order.status === "paid" && String(order.order_id || "").startsWith("order_gift_") && (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/gift/${String(order.order_id).replace(/^order_/, "")}`)}
+                            className="mt-3 w-full py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs"
+                          >
+                            <Gift className="w-3.5 h-3.5" />
+                            <span>🎁 모바일 선물 티켓 열기 · 연인에게 보내기</span>
+                          </button>
+                        )}
                       </div>
                     );
                   })
@@ -1460,9 +1513,8 @@ export default function MyPage() {
                   const lastLog = syncLogs[0];
                   const isSuccess = lastLog?.status === "success";
                   return (
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                      isSuccess ? "bg-green-50 text-green-600" : "bg-red-50 text-red-600"
-                    }`}>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isSuccess ? "bg-green-50 text-green-600" : "bg-red-50 text-red-600"
+                      }`}>
                       {isSuccess ? "최근 성공" : "최근 실패"}
                     </span>
                   );
@@ -1504,16 +1556,14 @@ export default function MyPage() {
                   return (
                     <div
                       key={log.id}
-                      className={`flex items-center gap-3 p-3 rounded-xl border ${
-                        isSuccess
+                      className={`flex items-center gap-3 p-3 rounded-xl border ${isSuccess
                           ? "bg-green-50/50 border-green-100"
                           : "bg-red-50/50 border-red-100"
-                      }`}
+                        }`}
                     >
                       {/* Status icon */}
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                        isSuccess ? "bg-green-100" : "bg-red-100"
-                      }`}>
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${isSuccess ? "bg-green-100" : "bg-red-100"
+                        }`}>
                         {isSuccess ? (
                           <CheckCircle className="w-4 h-4 text-green-600" />
                         ) : (
@@ -1527,9 +1577,8 @@ export default function MyPage() {
                           <span className={`text-xs font-semibold ${isSuccess ? "text-green-700" : "text-red-700"}`}>
                             {isSuccess ? "동기화 성공" : "동기화 실패"}
                           </span>
-                          <span className={`px-1.5 py-0.5 rounded text-[9px] font-medium ${
-                            isManual ? "bg-blue-100 text-blue-600" : "bg-gray-100 text-gray-500"
-                          }`}>
+                          <span className={`px-1.5 py-0.5 rounded text-[9px] font-medium ${isManual ? "bg-blue-100 text-blue-600" : "bg-gray-100 text-gray-500"
+                            }`}>
                             {isManual ? "수동" : "자동"}
                           </span>
                           {log.attempt_count > 0 && (
