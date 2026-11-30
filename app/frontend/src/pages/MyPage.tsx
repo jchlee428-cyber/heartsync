@@ -7,7 +7,7 @@ import LoginModal from "@/components/LoginModal";
 import RelationshipTrendTracker from "@/components/RelationshipTrendTracker";
 import DailyRoutineCard from "@/components/DailyRoutineCard";
 import Footer from "@/components/Footer";
-import { syncUserDataWithCloud, deleteSyncedDiagnosis, getDeletedDiagnosisIds, clearUserSessionOnLogout } from "@/lib/userSync";
+import { syncUserDataWithCloud, deleteSyncedDiagnosis, getDeletedDiagnosisIds, clearUserSessionOnLogout, clearLocalDiagnosisCache } from "@/lib/userSync";
 
 const client = createClient();
 
@@ -160,7 +160,7 @@ export default function MyPage() {
         setUser(null);
         setOrders([]);
         setActivePlan(null);
-        await loadDiagnoses().catch(() => {});
+        await loadDiagnoses(false).catch(() => {});
         setLoading(false);
         return;
       }
@@ -195,7 +195,7 @@ export default function MyPage() {
         setUser(currentUser);
         await syncUserDataWithCloud(currentUser.email || currentUser.id);
         await Promise.all([
-          loadDiagnoses(),
+          loadDiagnoses(true),
           loadSyncLogs(),
           loadChatSessions(),
           loadChatRatings(),
@@ -212,30 +212,49 @@ export default function MyPage() {
         setUser(null);
         setOrders([]);
         setActivePlan(null);
-        await loadDiagnoses().catch(() => {});
+        await loadDiagnoses(false).catch(() => {});
       }
     } catch {
       setUser(null);
       setOrders([]);
       setActivePlan(null);
-      await loadDiagnoses().catch(() => {});
+      await loadDiagnoses(false).catch(() => {});
     } finally {
       setLoading(false);
     }
   };
 
-  const loadDiagnoses = async () => {
+  const loadDiagnoses = async (isAuthenticated = false) => {
     try {
+      if (!isAuthenticated) {
+        const isLoggedOut = localStorage.getItem("isLougOutManual") === "true";
+        const diagOwner = String(
+          localStorage.getItem("heartsync_diagnoses_owner") || ""
+        )
+          .trim()
+          .toLowerCase();
+
+        // Hide any previous logged-in user's cached diagnoses once logged out;
+        // only show diagnoses explicitly created during a fresh guest trial ("guest").
+        if ((isLoggedOut && diagOwner !== "guest") || (diagOwner && diagOwner !== "guest")) {
+          clearLocalDiagnosisCache();
+          setDiagnoses([]);
+          return;
+        }
+      }
+
       let serverItems: any[] = [];
-      try {
-        const response = await client.entities.diagnoses.query({
-          query: {},
-          sort: "-created_at",
-          limit: 50,
-        });
-        serverItems = response.data?.items || [];
-      } catch {
-        // Backend offline / 404
+      if (isAuthenticated) {
+        try {
+          const response = await client.entities.diagnoses.query({
+            query: {},
+            sort: "-created_at",
+            limit: 50,
+          });
+          serverItems = response.data?.items || [];
+        } catch {
+          // Backend offline / 404
+        }
       }
 
       // Load locally / temporarily saved diagnoses
@@ -651,11 +670,14 @@ export default function MyPage() {
     await clearUserSessionOnLogout();
 
     setUser(null);
+    setDiagnoses([]);
     setOrders([]);
     setActivePlan(null);
+    setChatSessions([]);
+    setSyncLogs([]);
+    setAllSyncLogs([]);
     setNotifications([]);
     setUnreadNotifCount(0);
-    await loadDiagnoses().catch(() => {});
     toast.success("로그아웃되었습니다.");
   };
 

@@ -217,9 +217,19 @@ export async function syncUserDataWithCloud(
     };
   }
 
+  let localDiagnosesForUser = local.diagnoses;
   let localOrdersForUser = local.orders;
   let localPlanForUser = local.activePlan;
   if (typeof window !== "undefined") {
+    const diagOwner = String(
+      localStorage.getItem("heartsync_diagnoses_owner") || ""
+    )
+      .trim()
+      .toLowerCase();
+    if (diagOwner && diagOwner !== "guest" && diagOwner !== normalizedKey) {
+      localDiagnosesForUser = [];
+    }
+
     const owner = String(localStorage.getItem("heartsync_orders_owner") || "")
       .trim()
       .toLowerCase();
@@ -251,7 +261,7 @@ export async function syncUserDataWithCloud(
       body: JSON.stringify({
         userKey: normalizedKey,
         userId,
-        diagnoses: local.diagnoses,
+        diagnoses: localDiagnosesForUser,
         orders: localOrdersForUser,
         activePlan: localPlanForUser,
         claimedGiftTicketId,
@@ -288,6 +298,7 @@ export async function syncUserDataWithCloud(
     // Persist synced data back into localStorage so PC and Mobile match 100%
     try {
       localStorage.setItem("heartsync_orders_owner", normalizedKey);
+      localStorage.setItem("heartsync_diagnoses_owner", normalizedKey);
       localStorage.setItem(
         "heartsync_local_diagnoses",
         JSON.stringify(syncedDiagnoses)
@@ -361,8 +372,30 @@ export async function syncUserDataWithCloud(
   }
 }
 
+export function clearLocalDiagnosisCache(): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem("heartsync_local_diagnoses");
+    localStorage.removeItem("heartsync_last_diagnosis");
+    localStorage.removeItem("heartsync_diagnoses_owner");
+    localStorage.removeItem("heartsync_draft_diagnosis");
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("heartsync_diagnosis_")) {
+        keysToRemove.push(k);
+      }
+    }
+    for (const k of keysToRemove) {
+      localStorage.removeItem(k);
+    }
+  } catch {
+    // ignore
+  }
+}
+
 /**
- * Backs up the logged-in user's data to cloud before clearing all local auth & payment caches on logout.
+ * Backs up the logged-in user's data to cloud before clearing all local auth, diagnosis & payment caches on logout.
  */
 export async function clearUserSessionOnLogout(): Promise<void> {
   if (typeof window === "undefined") return;
@@ -375,6 +408,7 @@ export async function clearUserSessionOnLogout(): Promise<void> {
     }
   }
 
+  clearLocalDiagnosisCache();
   localStorage.removeItem("token");
   localStorage.removeItem("user");
   localStorage.removeItem("heartsync_user");

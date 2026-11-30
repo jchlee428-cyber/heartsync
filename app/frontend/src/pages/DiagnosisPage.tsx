@@ -6,7 +6,10 @@ import { toast } from "sonner";
 import confetti from "canvas-confetti";
 import LoginModal from "@/components/LoginModal";
 import { recordDiagnosisCompletion } from "@/lib/diagnosisCounter";
-import { syncUserDataWithCloud } from "@/lib/userSync";
+import {
+  getCurrentUserKey,
+  syncUserDataWithCloud,
+} from "@/lib/userSync";
 
 const client = createClient();
 
@@ -1014,6 +1017,7 @@ export default function DiagnosisPage() {
       };
 
       // Always persist locally so ResultPage can view it instantly
+      localStorage.setItem("heartsync_diagnoses_owner", getCurrentUserKey() || "guest");
       localStorage.setItem(`heartsync_diagnosis_${diagnosisId}`, JSON.stringify(diagnosisRecord));
       localStorage.setItem("heartsync_last_diagnosis", JSON.stringify(diagnosisRecord));
 
@@ -1072,6 +1076,7 @@ export default function DiagnosisPage() {
         ai_report: "",
         created_at: new Date().toISOString().replace("T", " ").slice(0, 19),
       };
+      localStorage.setItem("heartsync_diagnoses_owner", getCurrentUserKey() || "guest");
       localStorage.setItem(`heartsync_diagnosis_${localId}`, JSON.stringify(record));
       localStorage.setItem("heartsync_last_diagnosis", JSON.stringify(record));
       recordDiagnosisCompletion(localId);
