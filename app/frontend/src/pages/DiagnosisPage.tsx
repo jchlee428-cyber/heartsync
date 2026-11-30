@@ -27,15 +27,15 @@ interface Part {
 /** Psychological concept tooltips for each question (keyed by question id) */
 const questionTooltips: Record<number, { concept: string; theory: string; description: string }> = {
   // ── Part 1: 갈등 관리 (Gottman's Four Horsemen & Conflict Patterns) ──
-  1:  { concept: "비난 (Criticism)", theory: "가트맨의 4가지 독소", description: "행동이 아닌 상대방의 인격 자체를 공격하는 패턴입니다. '너는 왜 항상…'처럼 상대를 비난하면 갈등이 확대됩니다." },
-  2:  { concept: "담쌓기 (Stonewalling)", theory: "가트맨의 4가지 독소", description: "갈등 시 대화를 차단하고 회피하는 행동입니다. 감정적 과부하로 인해 발생하며, 관계 만족도를 크게 떨어뜨립니다." },
-  3:  { concept: "방어 (Defensiveness)", theory: "가트맨의 4가지 독소", description: "상대의 말을 경청하지 않고 자기 입장만 변호하는 태도입니다. 공감 없는 방어는 갈등 해결을 막습니다." },
-  4:  { concept: "화해 시도의 실패", theory: "가트맨 이론 - 회복 시도(Repair Attempt)", description: "갈등 중 화해를 시도하는 것은 건강한 신호이지만, 상대가 이를 받아주지 않으면 관계가 악화됩니다. 회복 시도의 성공률은 관계 예후의 핵심 지표입니다." },
-  5:  { concept: "갈등 후 처리 (Aftermath Processing)", theory: "가트맨 이론", description: "싸움 후 차분하게 복기하는 대화는 같은 갈등의 반복을 막습니다. 이 과정이 없으면 미해결 감정이 쌓여 관계가 침식됩니다." },
-  6:  { concept: "경멸 (Contempt)", theory: "가트맨의 4가지 독소", description: "무시, 조롱, 빈정거림 등 상대를 깔보는 태도입니다. 가트맨 연구에서 이혼의 가장 강력한 예측 인자로 밝혀졌습니다." },
-  7:  { concept: "영원한 문제 (Perpetual Problems)", theory: "가트맨 이론", description: "커플 갈등의 69%는 성격·가치관 차이에서 비롯된 '영원한 문제'입니다. 해결보다는 대화를 통한 관리가 핵심입니다." },
-  8:  { concept: "과잉 일반화 (Overgeneralization)", theory: "인지행동치료(CBT)", description: "'항상', '절대'와 같은 극단적 표현은 인지 왜곡의 일종입니다. 상대방을 부정적으로 고정시키며 건설적 대화를 방해합니다." },
-  9:  { concept: "감정 억압 (Emotional Suppression)", theory: "감정 조절 이론", description: "갈등 회피를 위해 감정을 억누르면 단기적으로는 평화롭지만, 장기적으로 분노가 축적되어 폭발하거나 정서적 거리감이 생깁니다." },
+  1: { concept: "비난 (Criticism)", theory: "가트맨의 4가지 독소", description: "행동이 아닌 상대방의 인격 자체를 공격하는 패턴입니다. '너는 왜 항상…'처럼 상대를 비난하면 갈등이 확대됩니다." },
+  2: { concept: "담쌓기 (Stonewalling)", theory: "가트맨의 4가지 독소", description: "갈등 시 대화를 차단하고 회피하는 행동입니다. 감정적 과부하로 인해 발생하며, 관계 만족도를 크게 떨어뜨립니다." },
+  3: { concept: "방어 (Defensiveness)", theory: "가트맨의 4가지 독소", description: "상대의 말을 경청하지 않고 자기 입장만 변호하는 태도입니다. 공감 없는 방어는 갈등 해결을 막습니다." },
+  4: { concept: "화해 시도의 실패", theory: "가트맨 이론 - 회복 시도(Repair Attempt)", description: "갈등 중 화해를 시도하는 것은 건강한 신호이지만, 상대가 이를 받아주지 않으면 관계가 악화됩니다. 회복 시도의 성공률은 관계 예후의 핵심 지표입니다." },
+  5: { concept: "갈등 후 처리 (Aftermath Processing)", theory: "가트맨 이론", description: "싸움 후 차분하게 복기하는 대화는 같은 갈등의 반복을 막습니다. 이 과정이 없으면 미해결 감정이 쌓여 관계가 침식됩니다." },
+  6: { concept: "경멸 (Contempt)", theory: "가트맨의 4가지 독소", description: "무시, 조롱, 빈정거림 등 상대를 깔보는 태도입니다. 가트맨 연구에서 이혼의 가장 강력한 예측 인자로 밝혀졌습니다." },
+  7: { concept: "영원한 문제 (Perpetual Problems)", theory: "가트맨 이론", description: "커플 갈등의 69%는 성격·가치관 차이에서 비롯된 '영원한 문제'입니다. 해결보다는 대화를 통한 관리가 핵심입니다." },
+  8: { concept: "과잉 일반화 (Overgeneralization)", theory: "인지행동치료(CBT)", description: "'항상', '절대'와 같은 극단적 표현은 인지 왜곡의 일종입니다. 상대방을 부정적으로 고정시키며 건설적 대화를 방해합니다." },
+  9: { concept: "감정 억압 (Emotional Suppression)", theory: "감정 조절 이론", description: "갈등 회피를 위해 감정을 억누르면 단기적으로는 평화롭지만, 장기적으로 분노가 축적되어 폭발하거나 정서적 거리감이 생깁니다." },
   10: { concept: "갈등 해결 시스템", theory: "가트맨 이론 - 관계의 건전한 집(Sound Relationship House)", description: "건강한 커플은 갈등을 다루는 명확한 규칙(예: 타임아웃, 경청 규칙)을 가지고 있습니다. 이 시스템이 없으면 갈등이 혼란스럽게 확대됩니다." },
 
   // ── Part 2: 정서적 친밀감 (Love Map, Emotional Bank Account) ──
@@ -371,6 +371,12 @@ export default function DiagnosisPage() {
   useEffect(() => { currentQRef.current = currentQ; setShowTooltip(false); }, [currentQ]);
   useEffect(() => { draftIdRef.current = draftId; }, [draftId]);
   useEffect(() => { isLoggedInRef.current = isLoggedIn; }, [isLoggedIn]);
+
+  useEffect(() => {
+    if (giftTicket) {
+      localStorage.setItem("heartsync_claimed_gift_ticket", giftTicket.trim().replace(/^order_/, ""));
+    }
+  }, [giftTicket]);
 
   // ── Confetti interstitial: fire confetti and navigate after 2s ──
   useEffect(() => {
@@ -737,8 +743,8 @@ export default function DiagnosisPage() {
           setAnswers(merged);
           // Use the higher currentQ position
           const bestQ = source === "local" ? local.currentQ :
-                        source === "server" ? serverCurrentQ :
-                        Math.max(local.currentQ, serverCurrentQ);
+            source === "server" ? serverCurrentQ :
+              Math.max(local.currentQ, serverCurrentQ);
           setCurrentQ(Math.min(bestQ, allQuestions.length - 1));
           setDraftSource(source);
           setWasRestored(true);
@@ -806,7 +812,7 @@ export default function DiagnosisPage() {
       setIsLoadingDraft(false);
     };
     loadDraft();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ── Save draft (debounced): localStorage always + server if logged in & online ──
@@ -992,12 +998,18 @@ export default function DiagnosisPage() {
         diagnosisId = `local_${Date.now()}`;
       }
 
+      const activeGiftTicket =
+        (giftTicket || localStorage.getItem("heartsync_claimed_gift_ticket") || "")
+          .trim()
+          .replace(/^order_/, "");
+
       const diagnosisRecord = {
         id: diagnosisId,
         answers: JSON.stringify(answers),
         scores: JSON.stringify(categoryScores),
         total_score: totalScore,
         ai_report: "",
+        gift_ticket_id: activeGiftTicket || undefined,
         created_at: new Date().toISOString().replace("T", " ").slice(0, 19),
       };
 
@@ -1010,10 +1022,29 @@ export default function DiagnosisPage() {
         const list = JSON.parse(existingListStr);
         list.unshift(diagnosisRecord);
         localStorage.setItem("heartsync_local_diagnoses", JSON.stringify(list));
-      } catch {}
+      } catch { }
 
       recordDiagnosisCompletion(diagnosisId);
       await syncUserDataWithCloud();
+
+      if (activeGiftTicket) {
+        try {
+          const parsedUser = JSON.parse(localStorage.getItem("user") || "{}");
+          await fetch("/api/user-sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "attach_gift_diagnosis",
+              ticketId: activeGiftTicket,
+              userKey: parsedUser?.email || parsedUser?.id || "",
+              authorName: parsedUser?.name || partnerName || "",
+              diagnosis: diagnosisRecord,
+            }),
+          });
+        } catch {
+          // Non-blocking
+        }
+      }
 
       // Draft deletion is non-critical
       try {
@@ -1128,9 +1159,8 @@ export default function DiagnosisPage() {
                 ) : (
                   <StorageIcon className={`w-3.5 h-3.5 ${isOffline ? "text-amber-500" : "text-green-500"}`} />
                 )}
-                <span className={`text-[11px] font-medium ${
-                  draftStatus === "saving" ? "text-gray-400" : isOffline ? "text-amber-500" : "text-green-500"
-                }`}>
+                <span className={`text-[11px] font-medium ${draftStatus === "saving" ? "text-gray-400" : isOffline ? "text-amber-500" : "text-green-500"
+                  }`}>
                   {draftStatus === "saving" ? "저장 중..." : `${storageLabel} 저장됨`}
                 </span>
               </div>
@@ -1229,8 +1259,8 @@ export default function DiagnosisPage() {
                 {draftSource === "merged"
                   ? "로컬 + 서버 데이터가 병합되었습니다"
                   : draftSource === "server"
-                  ? "서버 저장 데이터가 복원되었습니다"
-                  : "로컬 저장 데이터가 복원되었습니다"}
+                    ? "서버 저장 데이터가 복원되었습니다"
+                    : "로컬 저장 데이터가 복원되었습니다"}
               </p>
               <p className="text-[10px] text-blue-500 mt-0.5">
                 {answeredCount}문항 완료 · {isLoggedIn ? "클라우드 + 로컬" : "로컬"} 자동 저장 활성화
@@ -1359,96 +1389,94 @@ export default function DiagnosisPage() {
             willChange: 'transform',
           }}
         >
-        {/* Question */}
-        <fieldset className="bg-card rounded-lg p-5 sm:p-6 shadow-sm border border-border mb-5 animate-slide-up" key={safeIndex}>
-          <legend className="sr-only">
-            질문 {question.id}: {question.text}
-          </legend>
-          <div className="flex items-start gap-3.5">
-            <span
-              className="flex-shrink-0 w-9 h-9 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-[15px] font-bold hs-num mt-0.5"
-              aria-hidden="true"
-            >
-              {question.id}
-            </span>
-            <h2 className="text-[18px] sm:text-[20px] font-semibold text-foreground leading-[1.55] tracking-[-0.015em] flex-1" id={`question-${question.id}`}>
-              {question.text}
-            </h2>
-            {/* Tooltip trigger */}
-            <button
-              onClick={() => setShowTooltip(!showTooltip)}
-              className="flex-shrink-0 min-w-[44px] min-h-[44px] -mr-2 -mt-1 flex items-center justify-center rounded-full hover:bg-secondary active:bg-secondary/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              aria-label={showTooltip ? "심리학적 개념 설명 닫기" : "심리학적 개념 설명 보기"}
-              aria-expanded={showTooltip}
-              aria-controls={`tooltip-${question.id}`}
-            >
-              <HelpCircle className="w-5 h-5 text-accent" aria-hidden="true" />
-            </button>
-          </div>
-
-          {/* Tooltip content */}
-          {showTooltip && questionTooltips[question.id] && (
-            <div
-              id={`tooltip-${question.id}`}
-              className="mt-4 p-4 bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl border border-indigo-100 relative animate-slide-up"
-              role="region"
-              aria-label="심리학적 개념 설명"
-            >
-              <button
-                onClick={() => setShowTooltip(false)}
-                className="absolute top-1.5 right-1.5 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full bg-white/80 hover:bg-white active:bg-gray-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
-                aria-label="설명 닫기"
+          {/* Question */}
+          <fieldset className="bg-card rounded-lg p-5 sm:p-6 shadow-sm border border-border mb-5 animate-slide-up" key={safeIndex}>
+            <legend className="sr-only">
+              질문 {question.id}: {question.text}
+            </legend>
+            <div className="flex items-start gap-3.5">
+              <span
+                className="flex-shrink-0 w-9 h-9 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-[15px] font-bold hs-num mt-0.5"
+                aria-hidden="true"
               >
-                <X className="w-4 h-4 text-gray-400" aria-hidden="true" />
+                {question.id}
+              </span>
+              <h2 className="text-[18px] sm:text-[20px] font-semibold text-foreground leading-[1.55] tracking-[-0.015em] flex-1" id={`question-${question.id}`}>
+                {question.text}
+              </h2>
+              {/* Tooltip trigger */}
+              <button
+                onClick={() => setShowTooltip(!showTooltip)}
+                className="flex-shrink-0 min-w-[44px] min-h-[44px] -mr-2 -mt-1 flex items-center justify-center rounded-full hover:bg-secondary active:bg-secondary/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                aria-label={showTooltip ? "심리학적 개념 설명 닫기" : "심리학적 개념 설명 보기"}
+                aria-expanded={showTooltip}
+                aria-controls={`tooltip-${question.id}`}
+              >
+                <HelpCircle className="w-5 h-5 text-accent" aria-hidden="true" />
               </button>
-              <div className="flex items-center gap-2 mb-2">
-                <span className="px-2.5 py-1 bg-indigo-100 text-indigo-700 text-xs font-bold rounded-full">
-                  {questionTooltips[question.id].theory}
-                </span>
-              </div>
-              <p className="text-sm font-bold text-indigo-800 mb-1.5">
-                📖 {questionTooltips[question.id].concept}
-              </p>
-              <p className="text-[13px] text-gray-600 leading-relaxed">
-                {questionTooltips[question.id].description}
-              </p>
             </div>
-          )}
-        </fieldset>
 
-        {/* Score buttons — min 48px height for comfortable mobile touch */}
-        <div className="space-y-3" role="radiogroup" aria-labelledby={`question-${question.id}`}>
-          {scoreLabels.map((label, idx) => {
-            const score = idx + 1;
-            const isSelected = answers[question.id] === score;
-            return (
-              <button
-                key={score}
-                onClick={() => handleAnswer(score)}
-                role="radio"
-                aria-checked={isSelected}
-                aria-label={`${label} (${score}점)`}
-                className={`w-full flex items-center gap-3.5 px-4 py-4 rounded-lg border-2 transition-all duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-                  isSelected
-                    ? "border-primary bg-secondary shadow-sm"
-                    : "border-border bg-card hover:border-primary/30 hover:bg-secondary/50 active:bg-secondary"
-                }`}
+            {/* Tooltip content */}
+            {showTooltip && questionTooltips[question.id] && (
+              <div
+                id={`tooltip-${question.id}`}
+                className="mt-4 p-4 bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl border border-indigo-100 relative animate-slide-up"
+                role="region"
+                aria-label="심리학적 개념 설명"
               >
-                <div
-                  className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold transition-all flex-shrink-0 ${
-                    isSelected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-                  }`}
-                  aria-hidden="true"
+                <button
+                  onClick={() => setShowTooltip(false)}
+                  className="absolute top-1.5 right-1.5 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full bg-white/80 hover:bg-white active:bg-gray-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                  aria-label="설명 닫기"
                 >
-                  {isSelected ? <CheckCircle className="w-5 h-5" /> : score}
+                  <X className="w-4 h-4 text-gray-400" aria-hidden="true" />
+                </button>
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="px-2.5 py-1 bg-indigo-100 text-indigo-700 text-xs font-bold rounded-full">
+                    {questionTooltips[question.id].theory}
+                  </span>
                 </div>
-                <span className={`text-[16px] sm:text-[17px] ${isSelected ? "font-semibold text-primary" : "font-medium text-foreground/85"}`}>
-                  {label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                <p className="text-sm font-bold text-indigo-800 mb-1.5">
+                  📖 {questionTooltips[question.id].concept}
+                </p>
+                <p className="text-[13px] text-gray-600 leading-relaxed">
+                  {questionTooltips[question.id].description}
+                </p>
+              </div>
+            )}
+          </fieldset>
+
+          {/* Score buttons — min 48px height for comfortable mobile touch */}
+          <div className="space-y-3" role="radiogroup" aria-labelledby={`question-${question.id}`}>
+            {scoreLabels.map((label, idx) => {
+              const score = idx + 1;
+              const isSelected = answers[question.id] === score;
+              return (
+                <button
+                  key={score}
+                  onClick={() => handleAnswer(score)}
+                  role="radio"
+                  aria-checked={isSelected}
+                  aria-label={`${label} (${score}점)`}
+                  className={`w-full flex items-center gap-3.5 px-4 py-4 rounded-lg border-2 transition-all duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${isSelected
+                      ? "border-primary bg-secondary shadow-sm"
+                      : "border-border bg-card hover:border-primary/30 hover:bg-secondary/50 active:bg-secondary"
+                    }`}
+                >
+                  <div
+                    className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold transition-all flex-shrink-0 ${isSelected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                      }`}
+                    aria-hidden="true"
+                  >
+                    {isSelected ? <CheckCircle className="w-5 h-5" /> : score}
+                  </div>
+                  <span className={`text-[16px] sm:text-[17px] ${isSelected ? "font-semibold text-primary" : "font-medium text-foreground/85"}`}>
+                    {label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
         </div>{/* End swipeable area */}
 

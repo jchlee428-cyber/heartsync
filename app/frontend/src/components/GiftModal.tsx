@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { loadTossPayments } from "@tosspayments/tosspayments-sdk";
 import TossPaymentModal from "@/components/TossPaymentModal";
 import { isLiveTossKey, resolveTossClientKey } from "@/lib/tossConfig";
+import { getCurrentUserKey } from "@/lib/userSync";
 
 interface GiftModalProps {
   isOpen: boolean;
@@ -93,9 +94,32 @@ export default function GiftModal({
         createdAt: new Date().toISOString(),
       };
 
-      // Save gift metadata to localStorage for instant retrieval on success page
+      // Save gift metadata locally and on cloud so recipient's mobile can read it
       localStorage.setItem(`heartsync_gift_${ticketId}`, JSON.stringify(giftData));
+      localStorage.setItem(`heartsync_gift_ticket_${ticketId}`, JSON.stringify(giftData));
       localStorage.setItem("heartsync_latest_gift", JSON.stringify(giftData));
+
+      const buyerUserKey = getCurrentUserKey() || "";
+      try {
+        await fetch("/api/user-sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "save_gift_ticket",
+            ticketId,
+            senderName,
+            recipientName,
+            recipientPhone,
+            loveLetter,
+            planType: currentOption.id,
+            planName: currentOption.name,
+            amount: currentOption.price,
+            buyerUserKey,
+          }),
+        });
+      } catch {
+        // Non-blocking fallback
+      }
 
       // 2. Initialize Toss Payments (Live or Test Mode)
       let clientKey = resolveTossClientKey();
@@ -112,7 +136,21 @@ export default function GiftModal({
           // Ignore backend status fetch errors; keep resolved clientKey
         }
       }
-      const customerKey = `cust_${Date.now()}`;
+
+      let customerKey = `cust_${Date.now()}`;
+      try {
+        const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+        const rawCustomerId = String(storedUser?.id || storedUser?.email || buyerUserKey || "");
+        if (rawCustomerId) {
+          const sanitized = rawCustomerId.replace(/[^a-zA-Z0-9\-_=.@]/g, "_").slice(0, 45);
+          if (sanitized.length >= 2) {
+            customerKey = sanitized;
+          }
+        }
+      } catch {
+        // Keep generated customerKey
+      }
+
       const orderId = `order_${ticketId}`;
       const orderName = `[선물] HeartSync ${currentOption.name}`;
       const successUrl = `${window.location.origin}/payment-success?gift_ticket_id=${ticketId}&orderId=${orderId}&amount=${currentOption.price}`;

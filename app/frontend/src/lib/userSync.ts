@@ -240,6 +240,11 @@ export async function syncUserDataWithCloud(
   }
 
   try {
+    const claimedGiftTicketId =
+      typeof window !== "undefined"
+        ? localStorage.getItem("heartsync_claimed_gift_ticket") || undefined
+        : undefined;
+
     const res = await fetch("/api/user-sync", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -249,6 +254,7 @@ export async function syncUserDataWithCloud(
         diagnoses: local.diagnoses,
         orders: localOrdersForUser,
         activePlan: localPlanForUser,
+        claimedGiftTicketId,
         deletedDiagnosisIds: local.deletedDiagnosisIds,
       }),
     });
@@ -313,6 +319,13 @@ export async function syncUserDataWithCloud(
         localStorage.setItem("heartsync_orders", JSON.stringify(syncedOrders));
       }
 
+      if (data.claimedGiftTicketId) {
+        localStorage.setItem(
+          "heartsync_claimed_gift_ticket",
+          String(data.claimedGiftTicketId)
+        );
+      }
+
       if (syncedPlan) {
         localStorage.setItem(
           "heartsync_active_plan",
@@ -373,6 +386,7 @@ export async function clearUserSessionOnLogout(): Promise<void> {
   localStorage.removeItem("heartsync_active_plan");
   localStorage.removeItem("heartsync_active_test_plan");
   localStorage.removeItem("heartsync_test_paid");
+  localStorage.removeItem("heartsync_claimed_gift_ticket");
   localStorage.setItem("isLougOutManual", "true");
   window.dispatchEvent(new Event("heartsync-auth-changed"));
 }

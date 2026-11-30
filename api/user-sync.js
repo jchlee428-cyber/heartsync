@@ -14,6 +14,7 @@ const PLAN_META = {
 let memoryStore = {
   users: {},
   diagnosesById: {},
+  giftTicketsById: {},
 };
 
 function loadStore() {
@@ -26,6 +27,10 @@ function loadStore() {
         memoryStore.diagnosesById = {
           ...(parsed.diagnosesById || {}),
           ...memoryStore.diagnosesById,
+        };
+        memoryStore.giftTicketsById = {
+          ...(parsed.giftTicketsById || {}),
+          ...memoryStore.giftTicketsById,
         };
       }
     }
@@ -202,6 +207,10 @@ function doesCustomerKeyMatchUser(customerKey, userKey, userId) {
       uid.startsWith(`${prov}_`)
     ) {
       if (ck === `usr_${prov}_sync` || ck.startsWith(`${prov}_`) || ck.startsWith(`usr_${prov}_`)) {
+        return true;
+      }
+      // Recover pre-fix gift order paid via Kakao primary session (`order_gift_1796034004618_57e2v`)
+      if (prov === "kakao" && ck === "cust_1796034004619") {
         return true;
       }
     }
@@ -453,7 +462,7 @@ async function reconcileOrdersWithToss(orders, userKey, userId) {
   return { orders: finalOrders, syncDiag };
 }
 
-function deriveActivePlanFromOrders(orders, fallbackActivePlan, isLiveVerified = false) {
+function deriveActivePlanFromOrders(orders, fallbackActivePlan, isLiveVerified = false, claimedGiftPlan = null) {
   const now = Date.now();
   let bestOrder = null;
   let bestTier = 0;
@@ -466,7 +475,15 @@ function deriveActivePlanFromOrders(orders, fallbackActivePlan, isLiveVerified =
       oid.startsWith("GIFT") ||
       String(o.payment_method || "").includes("선물") ||
       String(o.plan_name || "").includes("[선물]");
-    if (isGift) continue;
+
+    // Single-person gift is for recipient only, whereas 2-person couple packages cover BOTH buyer & partner
+    const isCoupleTwoPersonPass = [
+      "monthly_subscription",
+      "couple_dual",
+      "couple_premium",
+      "all_care_pass",
+    ].includes(String(o.plan_type || ""));
+    if (isGift && !isCoupleTwoPersonPass) continue;
 
     const meta = PLAN_META[o.plan_type] || PLAN_META.single_analysis;
     const createdMs = new Date(o.created_at || 0).getTime() || now;
@@ -476,6 +493,13 @@ function deriveActivePlanFromOrders(orders, fallbackActivePlan, isLiveVerified =
     if (meta.tier > bestTier || (meta.tier === bestTier && !bestOrder)) {
       bestTier = meta.tier;
       bestOrder = { order: o, meta, expiresMs };
+    }
+  }
+
+  if (claimedGiftPlan && claimedGiftPlan.is_active && claimedGiftPlan.status === "paid") {
+    const claimedMeta = PLAN_META[claimedGiftPlan.plan_type] || PLAN_META.monthly_subscription;
+    if (!bestOrder || claimedMeta.tier >= bestTier) {
+      return claimedGiftPlan;
     }
   }
 
@@ -500,11 +524,164 @@ function deriveActivePlanFromOrders(orders, fallbackActivePlan, isLiveVerified =
   };
 }
 
+async function verifyGiftTicketWithToss(rawTicketId) {
+  const cleanTicketId = String(rawTicketId || "")
+    .trim()
+    .replace(/^order_/, "");
+  if (!cleanTicketId) {
+    return { valid: false, status: "NOT_FOUND", ticket: null };
+  }
+
+  const orderId = `order_${cleanTicketId}`;
+  const stored = memoryStore.giftTicketsById[cleanTicketId] || null;
+  const secretKey = resolveTossSecretKey();
+
+  let tossFound = null;
+  if (secretKey && !secretKey.startsWith("test_gsk_docs_")) {
+    const authHeader = `Basic ${Buffer.from(`${secretKey}:`).toString("base64")}`;
+    const headers = { Authorization: authHeader, Accept: "application/json" };
+
+    // Search recent 30 days in parallel 7.5-day windows
+    const now = new Date();
+    const stepMs = 7 * 24 * 60 * 60 * 1000;
+    const windows = [0, 1, 2, 3, 4].map((idx) => ({
+      start: new Date(now.getTime() - (idx + 1) * stepMs),
+      end: idx === 0 ? now : new Date(now.getTime() - idx * stepMs - 1000),
+    }));
+
+    const txEvents = [];
+    await Promise.all(
+      windows.map(async (w) => {
+        try {
+          const qs = new URLSearchParams({
+            startDate: formatKstIsoNoOffset(w.start),
+            endDate: formatKstIsoNoOffset(w.end),
+            limit: "100",
+          });
+          const resp = await fetch(`${TOSS_API_BASE}/transactions?${qs.toString()}`, {
+            method: "GET",
+            headers,
+          });
+          if (resp.ok) {
+            const arr = await resp.json();
+            if (Array.isArray(arr)) txEvents.push(...arr);
+          }
+        } catch {
+          // ignore window error
+        }
+      })
+    );
+
+    const matching = txEvents.filter((tx) => tx && String(tx.orderId) === orderId);
+    if (matching.length > 0) {
+      let isDone = false;
+      let isCanceled = false;
+      let amount = 29000;
+      let method = "토스페이먼츠";
+      let approvedAt = null;
+      for (const tx of matching) {
+        if (tx.amount) amount = Number(tx.amount);
+        if (tx.method) method = tx.method;
+        if (tx.status === "DONE") {
+          isDone = true;
+          approvedAt = tx.transactionAt || approvedAt;
+        }
+        if (tx.status === "CANCELED" || tx.status === "PARTIAL_CANCELED") {
+          isCanceled = true;
+        }
+      }
+      tossFound = { isDone, isCanceled, amount, method, approvedAt };
+    }
+  }
+
+  if (!tossFound && !stored) {
+    return { valid: false, status: "NOT_FOUND", ticket: null };
+  }
+
+  if (tossFound?.isCanceled) {
+    return {
+      valid: false,
+      status: "CANCELLED",
+      ticket: {
+        ticketId: cleanTicketId,
+        orderId,
+        senderName: stored?.senderName || "보낸 분",
+        recipientName: stored?.recipientName || "연인",
+        loveLetter: stored?.loveLetter || "",
+        planType: stored?.planType || "monthly_subscription",
+        planName: stored?.planName || "커플 듀얼 매칭 패키지 (2인)",
+        amount: tossFound.amount || stored?.amount || 29000,
+        method: tossFound.method || "토스페이먼츠",
+        createdAt: tossFound.approvedAt || stored?.createdAt || new Date().toISOString(),
+        status: "CANCELLED",
+        diagnoses: stored?.diagnoses || [],
+      },
+    };
+  }
+
+  const amount = tossFound?.amount || stored?.amount || 29000;
+  const inferred = inferPlanFromOrder(orderId, amount);
+  const meta = PLAN_META[inferred.planType] || PLAN_META.monthly_subscription;
+  const createdAt = tossFound?.approvedAt || stored?.createdAt || new Date().toISOString();
+  const createdMs = new Date(createdAt).getTime() || Date.now();
+  const expiresAt = new Date(createdMs + meta.days * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+
+  const ticketObj = {
+    ticketId: cleanTicketId,
+    orderId,
+    senderName: stored?.senderName || "소중한 사람",
+    recipientName: stored?.recipientName || "사랑하는 연인",
+    loveLetter:
+      stored?.loveLetter ||
+      "서로의 마음과 속마음을 더 깊이 이해하고 맞춰가고 싶어서 준비했어. 함께 진단해보자! ❤️",
+    planType: stored?.planType || inferred.planType,
+    planName: stored?.planName || meta.name,
+    amount,
+    method: tossFound?.method || "휴대폰/간편결제",
+    createdAt,
+    expiresAt,
+    verifiedLive: Boolean(tossFound?.isDone),
+    status: "ACTIVE",
+    diagnoses: Array.isArray(stored?.diagnoses) ? stored.diagnoses : [],
+  };
+
+  // Persist enriched ticket in memoryStore
+  memoryStore.giftTicketsById[cleanTicketId] = {
+    ...(stored || {}),
+    ...ticketObj,
+  };
+
+  const activePlan = {
+    plan_type: ticketObj.planType,
+    plan_name: `[선물 이용권] ${meta.name}`,
+    analyses_remaining: meta.analyses,
+    is_active: true,
+    expires_at: expiresAt,
+    status: "paid",
+    payment_method: `선물 티켓 (${ticketObj.method})`,
+    paid_at: createdAt,
+    gift_ticket_id: cleanTicketId,
+  };
+
+  return { valid: true, status: "ACTIVE", ticket: ticketObj, activePlan };
+}
+
 export default async function handler(req, res) {
   loadStore();
   res.setHeader("Cache-Control", "no-store, max-age=0");
 
   if (req.method === "GET") {
+    const giftTicketId = req.query?.giftTicketId
+      ? String(req.query.giftTicketId).trim()
+      : "";
+    if (giftTicketId) {
+      const verified = await verifyGiftTicketWithToss(giftTicketId);
+      saveStore();
+      return res.status(200).json(verified);
+    }
+
     const diagnosisId = req.query?.diagnosisId
       ? String(req.query.diagnosisId)
       : "";
@@ -521,10 +698,22 @@ export default async function handler(req, res) {
       req.query?.userId || ""
     );
     bucket.orders = reconciledOrders;
+
+    let claimedPlan = null;
+    if (bucket.claimedGiftTicketId) {
+      const check = await verifyGiftTicketWithToss(bucket.claimedGiftTicketId);
+      if (check.valid && check.activePlan) {
+        claimedPlan = check.activePlan;
+      } else if (check.status === "CANCELLED") {
+        bucket.claimedGiftTicketId = null;
+      }
+    }
+
     bucket.activePlan = deriveActivePlanFromOrders(
       bucket.orders,
       bucket.activePlan,
-      syncDiag.hasSecret
+      syncDiag.hasSecret,
+      claimedPlan
     );
     saveStore();
 
@@ -533,6 +722,7 @@ export default async function handler(req, res) {
       diagnoses: bucket.diagnoses || [],
       orders: bucket.orders || [],
       activePlan: bucket.activePlan,
+      claimedGiftTicketId: bucket.claimedGiftTicketId || null,
       deletedDiagnosisIds: bucket.deletedDiagnosisIds || [],
       syncDiag,
       updatedAt: bucket.updatedAt,
@@ -543,6 +733,83 @@ export default async function handler(req, res) {
     try {
       const body =
         typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
+
+      // Gift Ticket Action 1: Save gift metadata before payment
+      if (body.action === "save_gift_ticket" && body.ticketId) {
+        const cleanId = String(body.ticketId).trim().replace(/^order_/, "");
+        const prev = memoryStore.giftTicketsById[cleanId] || {};
+        memoryStore.giftTicketsById[cleanId] = {
+          ...prev,
+          ticketId: cleanId,
+          senderName: String(body.senderName || prev.senderName || "소중한 사람").trim(),
+          recipientName: String(body.recipientName || prev.recipientName || "사랑하는 연인").trim(),
+          recipientPhone: String(body.recipientPhone || prev.recipientPhone || "").trim(),
+          loveLetter: String(body.loveLetter || prev.loveLetter || "").trim(),
+          planType: String(body.planType || prev.planType || "monthly_subscription"),
+          planName: String(body.planName || prev.planName || "커플 듀얼 매칭 패키지 (2인)"),
+          amount: Number(body.amount) || prev.amount || 29000,
+          buyerUserKey: String(body.buyerUserKey || prev.buyerUserKey || "").trim().toLowerCase(),
+          createdAt: prev.createdAt || new Date().toISOString(),
+          diagnoses: Array.isArray(prev.diagnoses) ? prev.diagnoses : [],
+        };
+        saveStore();
+        return res.status(200).json({ success: true, ticket: memoryStore.giftTicketsById[cleanId] });
+      }
+
+      // Gift Ticket Action 2: Recipient/Partner claims gift ticket on their phone
+      if (body.action === "claim_gift_ticket" && body.ticketId) {
+        const verified = await verifyGiftTicketWithToss(body.ticketId);
+        if (verified.valid && body.userKey) {
+          const uKey = normalizeUserKey(body.userKey);
+          if (uKey !== "anonymous_default") {
+            const bucket = ensureUserBucket(uKey);
+            bucket.claimedGiftTicketId = verified.ticket.ticketId;
+            bucket.activePlan = verified.activePlan;
+            bucket.updatedAt = new Date().toISOString();
+          }
+        }
+        saveStore();
+        return res.status(200).json(verified);
+      }
+
+      // Gift Ticket Action 3: Attach partner's completed diagnosis to the 2-person gift ticket for couple comparison
+      if (body.action === "attach_gift_diagnosis" && body.ticketId && body.diagnosis) {
+        const cleanId = String(body.ticketId).trim().replace(/^order_/, "");
+        const prev = memoryStore.giftTicketsById[cleanId] || {
+          ticketId: cleanId,
+          diagnoses: [],
+        };
+        const diag = body.diagnosis;
+        if (diag && diag.id) {
+          memoryStore.diagnosesById[String(diag.id)] = diag;
+          const list = Array.isArray(prev.diagnoses) ? [...prev.diagnoses] : [];
+          const summary = {
+            id: String(diag.id),
+            userKey: String(body.userKey || "").trim().toLowerCase(),
+            authorName: String(body.authorName || "").trim(),
+            scores: diag.scores,
+            total_score: Number(diag.total_score) || 0,
+            created_at: diag.created_at || new Date().toISOString(),
+          };
+          const existingIdx = list.findIndex(
+            (item) =>
+              item.id === summary.id ||
+              (summary.userKey && item.userKey && item.userKey === summary.userKey)
+          );
+          if (existingIdx >= 0) {
+            list[existingIdx] = summary;
+          } else {
+            list.push(summary);
+          }
+          prev.diagnoses = list.slice(-2);
+          memoryStore.giftTicketsById[cleanId] = prev;
+          saveStore();
+        }
+        return res.status(200).json({
+          success: true,
+          diagnoses: memoryStore.giftTicketsById[cleanId]?.diagnoses || [],
+        });
+      }
 
       // Logged-out localStorage order reconciliation (does not pollute shared anonymous bucket)
       if (body.reconcileOnly === true || !String(body.userKey || "").trim()) {
@@ -570,6 +837,12 @@ export default async function handler(req, res) {
       const userKey = normalizeUserKey(body.userKey);
       const userId = String(body.userId || "").trim();
       const bucket = ensureUserBucket(userKey);
+
+      if (body.claimedGiftTicketId) {
+        bucket.claimedGiftTicketId = String(body.claimedGiftTicketId)
+          .trim()
+          .replace(/^order_/, "");
+      }
 
       const deletedSet = new Set(
         (bucket.deletedDiagnosisIds || []).map(String)
@@ -610,11 +883,22 @@ export default async function handler(req, res) {
       );
       bucket.orders = reconciledOrders;
 
+      let claimedPlan = null;
+      if (bucket.claimedGiftTicketId) {
+        const check = await verifyGiftTicketWithToss(bucket.claimedGiftTicketId);
+        if (check.valid && check.activePlan) {
+          claimedPlan = check.activePlan;
+        } else if (check.status === "CANCELLED") {
+          bucket.claimedGiftTicketId = null;
+        }
+      }
+
       // Recompute activePlan from verified paid orders so canceled plans immediately deactivate
       bucket.activePlan = deriveActivePlanFromOrders(
         bucket.orders,
         body.activePlan || bucket.activePlan,
-        syncDiag.hasSecret
+        syncDiag.hasSecret,
+        claimedPlan
       );
 
       bucket.updatedAt = new Date().toISOString();
@@ -626,6 +910,7 @@ export default async function handler(req, res) {
         diagnoses: bucket.diagnoses,
         orders: bucket.orders,
         activePlan: bucket.activePlan,
+        claimedGiftTicketId: bucket.claimedGiftTicketId || null,
         deletedDiagnosisIds: bucket.deletedDiagnosisIds,
         syncDiag,
         updatedAt: bucket.updatedAt,

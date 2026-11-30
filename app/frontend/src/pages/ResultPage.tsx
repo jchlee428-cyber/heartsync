@@ -164,10 +164,10 @@ function buildAIPrompt(scores: Record<string, number>, totalScore: number, rawAn
   const riskLevel = totalScore < 140 || (conflictScore > 0 && conflictScore < 25)
     ? "위험 (Red Flag)"
     : totalScore < 175
-    ? "주의 필요 (Yellow Flag)"
-    : totalScore < 210
-    ? "양호 (Blue Flag)"
-    : "매우 건강 (Green Flag)";
+      ? "주의 필요 (Yellow Flag)"
+      : totalScore < 210
+        ? "양호 (Blue Flag)"
+        : "매우 건강 (Green Flag)";
 
   const itemAnalysis = analyzeDiagnosisAnswers(rawAnswers);
 
@@ -278,10 +278,10 @@ function getFreeTrialPreview(scores: Record<string, number>, totalScore: number)
   const overallAnalysis = totalScore >= 210
     ? `종합 점수 ${totalScore}점으로, 관계가 매우 건강한 상태입니다. 특히 ${strongestInfo?.label || ""}(${strongest[1]}/50) 영역이 가장 우수하며, 가트맨 이론에서 말하는 '감정 은행 계좌'가 풍부하게 채워져 있습니다.`
     : totalScore >= 175
-    ? `종합 점수 ${totalScore}점으로, 전반적으로 양호한 관계입니다. ${strongestInfo?.label || ""}(${strongest[1]}/50)이 강점이지만, ${weakestInfo?.label || ""}(${weakest[1]}/50) 영역에서 개선 여지가 있습니다.`
-    : totalScore >= 140
-    ? `종합 점수 ${totalScore}점으로, 관계에 주의가 필요한 신호가 감지됩니다. ${weakestInfo?.label || ""}(${weakest[1]}/50) 영역이 가장 취약하며, 가트맨의 '4가지 독소' 패턴이 나타날 수 있습니다.`
-    : `종합 점수 ${totalScore}점으로, 관계에 심각한 위험 신호가 감지됩니다. 특히 ${weakestInfo?.label || ""}(${weakest[1]}/50) 영역이 위험 수준이며, 즉각적인 개선이 필요합니다.`;
+      ? `종합 점수 ${totalScore}점으로, 전반적으로 양호한 관계입니다. ${strongestInfo?.label || ""}(${strongest[1]}/50)이 강점이지만, ${weakestInfo?.label || ""}(${weakest[1]}/50) 영역에서 개선 여지가 있습니다.`
+      : totalScore >= 140
+        ? `종합 점수 ${totalScore}점으로, 관계에 주의가 필요한 신호가 감지됩니다. ${weakestInfo?.label || ""}(${weakest[1]}/50) 영역이 가장 취약하며, 가트맨의 '4가지 독소' 패턴이 나타날 수 있습니다.`
+        : `종합 점수 ${totalScore}점으로, 관계에 심각한 위험 신호가 감지됩니다. 특히 ${weakestInfo?.label || ""}(${weakest[1]}/50) 영역이 위험 수준이며, 즉각적인 개선이 필요합니다.`;
 
   const strengthTip = strongest[1] >= 35
     ? `${strongestInfo?.emoji || ""} ${strongestInfo?.label || ""} 영역이 ${strongest[1]}/50으로 가장 높습니다. 이 강점을 활용하여 다른 영역도 함께 개선할 수 있습니다.`
@@ -407,8 +407,8 @@ function PaywallCard({ totalScore, navigate, weakestArea, scores }: { totalScore
           <div>
             <p className="text-sm font-bold text-red-700 mb-1">⚠️ 관계 위험 신호 감지</p>
             <p className="text-xs text-red-600 leading-relaxed">
-              현재 점수({totalScore}/250)는 주의가 필요한 수준입니다. 
-              방치할 경우 관계 악화로 이어질 수 있습니다. 
+              현재 점수({totalScore}/250)는 주의가 필요한 수준입니다.
+              방치할 경우 관계 악화로 이어질 수 있습니다.
               상세 분석을 통해 구체적인 개선 방법을 확인하세요.
             </p>
           </div>
@@ -504,6 +504,8 @@ export default function ResultPage() {
   const [checkingPlan, setCheckingPlan] = useState(true);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
+  const [activeGiftTicketId, setActiveGiftTicketId] = useState<string | null>(null);
+  const [partnerComparison, setPartnerComparison] = useState<any>(null);
   const reportRef = useRef<HTMLDivElement>(null);
   const pdfContentRef = useRef<HTMLDivElement>(null);
   const fullReportRef = useRef("");
@@ -538,8 +540,22 @@ export default function ResultPage() {
     }
 
     // Sync cloud plan & orders across PC and Mobile
+    let discoveredGiftTicket =
+      localStorage.getItem("heartsync_claimed_gift_ticket") || "";
     try {
       const synced = await syncUserDataWithCloud();
+      if (!discoveredGiftTicket && Array.isArray(synced.orders)) {
+        const paidGiftOrd = synced.orders.find(
+          (o: any) =>
+            o &&
+            o.status === "paid" &&
+            String(o.order_id || "").startsWith("order_gift_")
+        );
+        if (paidGiftOrd?.order_id) {
+          discoveredGiftTicket = String(paidGiftOrd.order_id).replace(/^order_/, "");
+          localStorage.setItem("heartsync_claimed_gift_ticket", discoveredGiftTicket);
+        }
+      }
       if (
         synced.activePlan &&
         synced.activePlan.is_active &&
@@ -547,10 +563,11 @@ export default function ResultPage() {
         synced.activePlan.plan_type !== "free"
       ) {
         setHasPaidPlan(true);
-        setCheckingPlan(false);
-        return;
+        if (synced.activePlan.gift_ticket_id && !discoveredGiftTicket) {
+          discoveredGiftTicket = String(synced.activePlan.gift_ticket_id);
+        }
       }
-    } catch {}
+    } catch { }
 
     // Check confirmed local active plan if present
     try {
@@ -559,12 +576,72 @@ export default function ResultPage() {
         const parsed = JSON.parse(activePlanRaw);
         if (parsed.is_active && parsed.status === "paid" && parsed.plan_type !== "free") {
           setHasPaidPlan(true);
+          if (parsed.gift_ticket_id && !discoveredGiftTicket) {
+            discoveredGiftTicket = String(parsed.gift_ticket_id);
+          }
         }
       }
-    } catch {}
+    } catch { }
+
+    // Verify claimed or buyer-owned 2-person Gift Ticket directly against Toss Live API
+    if (discoveredGiftTicket) {
+      const cleanGiftId = discoveredGiftTicket.trim().replace(/^order_/, "");
+      setActiveGiftTicketId(cleanGiftId);
+      try {
+        const gRes = await fetch(
+          `/api/user-sync?giftTicketId=${encodeURIComponent(cleanGiftId)}`
+        );
+        if (gRes.ok) {
+          const gJson = await gRes.json();
+          if (gJson?.valid && gJson?.status === "ACTIVE") {
+            setHasPaidPlan(true);
+          }
+        }
+      } catch { }
+    }
 
     setCheckingPlan(false);
   };
+
+  // Sync couple comparison whenever diagnosis & activeGiftTicketId are both available
+  useEffect(() => {
+    const ticketKey =
+      (diagnosis?.gift_ticket_id || activeGiftTicketId || "").trim().replace(/^order_/, "");
+    if (!diagnosis?.id || !ticketKey) return;
+    if (!activeGiftTicketId) setActiveGiftTicketId(ticketKey);
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const parsedUser = JSON.parse(localStorage.getItem("user") || "{}");
+        const attachRes = await fetch("/api/user-sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "attach_gift_diagnosis",
+            ticketId: ticketKey,
+            userKey: parsedUser?.email || parsedUser?.id || "",
+            authorName: parsedUser?.name || "",
+            diagnosis,
+          }),
+        });
+        if (!cancelled && attachRes.ok) {
+          const attachJson = await attachRes.json();
+          const list = Array.isArray(attachJson?.diagnoses) ? attachJson.diagnoses : [];
+          const other = list.find((d: any) => d && String(d.id) !== String(diagnosis.id));
+          if (other) {
+            setPartnerComparison(other);
+          }
+        }
+      } catch {
+        // Non-blocking
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [diagnosis?.id, activeGiftTicketId]);
 
   const handleSimulatedUnlock = async () => {
     setIsSimulating(true);
@@ -598,7 +675,7 @@ export default function ResultPage() {
         paid_at: new Date().toISOString(),
       }));
       await syncUserDataWithCloud();
-    } catch {}
+    } catch { }
 
     try {
       await client.apiCall.invoke({
@@ -664,7 +741,7 @@ export default function ResultPage() {
         if (local) {
           try {
             data = JSON.parse(local);
-          } catch {}
+          } catch { }
         }
       }
 
@@ -728,12 +805,12 @@ export default function ResultPage() {
     const topWeakLines =
       itemAnalysis.criticalItems.length > 0
         ? itemAnalysis.criticalItems
-            .slice(0, 3)
-            .map(
-              (item, idx) =>
-                `${idx + 1}. **${item.question.partLabel} — ${item.question.concept} (Q${item.question.id}):** "${item.question.text}" 문항에서 '${item.answerLabel}'(건강도 ${item.convertedScore}/5점)로 응답하여 최우선적인 소통 점검이 필요합니다.`
-            )
-            .join("\n")
+          .slice(0, 3)
+          .map(
+            (item, idx) =>
+              `${idx + 1}. **${item.question.partLabel} — ${item.question.concept} (Q${item.question.id}):** "${item.question.text}" 문항에서 '${item.answerLabel}'(건강도 ${item.convertedScore}/5점)로 응답하여 최우선적인 소통 점검이 필요합니다.`
+          )
+          .join("\n")
         : `1. **비난에 이은 방어적 태도:** 대화가 공격으로 느껴질 때 변명하거나 역공하는 패턴 (방치 시 심리적 거리 확대)\n2. **해결되지 않은 서운함의 누적:** 즉시 풀지 못한 작은 감정들이 체념으로 변질될 위험\n3. **소통 시간의 절대적 부족:** 서로의 일상에 대한 공감 결여로 인한 정서적 고립감`;
 
     const horsemenNote =
@@ -835,7 +912,7 @@ ${topWeakLines}
             );
             localStorage.setItem("heartsync_local_diagnoses", JSON.stringify(updatedList));
           }
-        } catch {}
+        } catch { }
       }
 
       await syncUserDataWithCloud();
@@ -1345,6 +1422,123 @@ ${topWeakLines}
         ) : (
           /* PAID USER: Show full AI report and actions */
           <>
+            {/* ── Couple Dual Matching Comparison Card (2인 시선 차이 매칭) ── */}
+            {activeGiftTicketId && (
+              <div className="mt-8 bg-gradient-to-br from-pink-50 via-rose-50/70 to-purple-50 rounded-3xl p-5 sm:p-6 border-2 border-pink-200 shadow-md space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-pink-500 to-purple-600 text-white flex items-center justify-center shadow-sm flex-shrink-0">
+                      <Users className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-black uppercase tracking-wider text-pink-600">
+                        COUPLE DUAL MATCHING (2인 패키지)
+                      </span>
+                      <h3 className="text-base font-extrabold text-gray-900">
+                        {partnerComparison
+                          ? "두 사람의 시선 차이 상호 비교 리포트"
+                          : "연인 진단 참여 대기 중 (1 / 2명 완료)"}
+                      </h3>
+                    </div>
+                  </div>
+                </div>
+
+                {partnerComparison ? (
+                  (() => {
+                    let partnerScoresObj: Record<string, number> = {};
+                    try {
+                      partnerScoresObj =
+                        typeof partnerComparison.scores === "string"
+                          ? JSON.parse(partnerComparison.scores)
+                          : partnerComparison.scores || {};
+                    } catch {
+                      partnerScoresObj = {};
+                    }
+                    const partnerTotal = Number(partnerComparison.total_score) || 0;
+                    const diffAbs = Math.abs(totalScore - partnerTotal);
+                    const synchroRate = Math.max(52, Math.min(99, Math.round(100 - diffAbs / 2.5)));
+
+                    return (
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-3 gap-2 bg-white rounded-2xl p-3.5 border border-pink-100 text-center">
+                          <div>
+                            <p className="text-[11px] text-gray-400 font-medium">나의 점수</p>
+                            <p className="text-lg font-black text-pink-600">{totalScore}점</p>
+                          </div>
+                          <div className="border-x border-pink-100">
+                            <p className="text-[11px] text-purple-600 font-bold">커플 싱크로율</p>
+                            <p className="text-lg font-black text-purple-700">{synchroRate}%</p>
+                          </div>
+                          <div>
+                            <p className="text-[11px] text-gray-400 font-medium">연인 점수</p>
+                            <p className="text-lg font-black text-rose-600">{partnerTotal}점</p>
+                          </div>
+                        </div>
+
+                        <div className="bg-white rounded-2xl p-4 border border-pink-100 space-y-3">
+                          <p className="text-xs font-extrabold text-gray-800">
+                            영역별 나 vs 연인 온도차 비교
+                          </p>
+                          {Object.entries(scores).map(([cat, myVal]) => {
+                            const info = categoryInfo[cat];
+                            if (!info) return null;
+                            const myNum = Number(myVal) || 0;
+                            const pNum = Number(partnerScoresObj[cat]) || 0;
+                            const gap = Math.abs(myNum - pNum);
+                            return (
+                              <div key={cat} className="space-y-1 text-xs">
+                                <div className="flex items-center justify-between">
+                                  <span className="font-bold text-gray-800">
+                                    {info.emoji} {info.label}
+                                  </span>
+                                  <span className="text-[11px] font-semibold text-gray-600">
+                                    나 <strong className="text-pink-600">{myNum}</strong> · 연인{" "}
+                                    <strong className="text-purple-600">{pNum}</strong>
+                                    {gap >= 8 && (
+                                      <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
+                                        시선차이 {gap}점
+                                      </span>
+                                    )}
+                                  </span>
+                                </div>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                                    <div
+                                      className="h-full bg-pink-500 rounded-full"
+                                      style={{ width: `${(myNum / 50) * 100}%` }}
+                                    />
+                                  </div>
+                                  <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                                    <div
+                                      className="h-full bg-purple-500 rounded-full"
+                                      style={{ width: `${(pNum / 50) * 100}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()
+                ) : (
+                  <div className="bg-white/90 rounded-2xl p-4 border border-pink-100 space-y-3">
+                    <p className="text-xs text-gray-700 leading-relaxed">
+                      회원님의 정밀 분석 리포트가 잠금 해제되었습니다! 이제 <strong>연인의 휴대폰</strong>으로도 아래 선물 티켓을 보내 진단을 마치면 <strong>두 사람의 5대 영역 시선 차이 비교표</strong>가 이 자리에 자동 완성됩니다.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/gift/${activeGiftTicketId}`)}
+                      className="w-full py-3 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5"
+                    >
+                      <span>🎁 모바일 선물 티켓 열어서 연인에게 보내기</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* AI Report Section */}
             <div className="mt-8" ref={reportRef}>
               <div className="flex items-center justify-between mb-3">
@@ -1703,7 +1897,7 @@ ${topWeakLines}
             {/* PDF Footer with Legal & Business Compliance */}
             <div style={{ textAlign: "center", borderTop: "2px solid #e5e7eb", paddingTop: "20px", marginTop: "24px" }}>
               <div style={{ fontSize: "13px", color: "#ec4899", fontWeight: 700, marginBottom: "6px" }}>💕 HeartSync 관계 심층 진단 솔루션</div>
-              
+
               {/* Medical / Psychological Counseling Legal Disclaimer */}
               <div style={{ backgroundColor: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: "8px", padding: "10px 14px", margin: "10px 0", fontSize: "10px", color: "#4b5563", lineHeight: 1.6 }}>
                 <strong>[법적 고지 및 의료 면책 조항]</strong><br />

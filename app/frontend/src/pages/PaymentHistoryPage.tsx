@@ -480,6 +480,33 @@ export default function PaymentHistoryPage() {
                       </span>
                     </div>
                   </div>
+
+                  {/* Gift / Couple Package Quick Actions */}
+                  {!isCanceled && order.order_id?.startsWith("order_gift_") && (
+                    <div className="mt-3 pt-3 border-t border-pink-100/80 grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const ticketId = String(order.order_id).replace(/^order_/, "");
+                          navigate(`/gift/${ticketId}`);
+                        }}
+                        className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-1.5"
+                      >
+                        <span>🎁 선물 티켓 열기·공유</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const ticketId = String(order.order_id).replace(/^order_/, "");
+                          localStorage.setItem("heartsync_claimed_gift_ticket", ticketId);
+                          navigate(`/diagnosis?gift_ticket=${encodeURIComponent(ticketId)}&type=couple_match`);
+                        }}
+                        className="py-2.5 px-3 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 font-bold text-xs transition-all flex items-center justify-center gap-1.5"
+                      >
+                        <span>✍️ 내 진단 시작하기</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })}
