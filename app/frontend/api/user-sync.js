@@ -791,11 +791,7 @@ export default async function handler(req, res) {
             total_score: Number(diag.total_score) || 0,
             created_at: diag.created_at || new Date().toISOString(),
           };
-          const existingIdx = list.findIndex(
-            (item) =>
-              item.id === summary.id ||
-              (summary.userKey && item.userKey && item.userKey === summary.userKey)
-          );
+          const existingIdx = list.findIndex((item) => item.id === summary.id);
           if (existingIdx >= 0) {
             list[existingIdx] = summary;
           } else {
