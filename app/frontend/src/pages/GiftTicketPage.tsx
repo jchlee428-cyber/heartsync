@@ -14,6 +14,8 @@ import {
   Users,
   Loader2,
   XCircle,
+  FileText,
+  CheckCircle2,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { toast } from "sonner";
@@ -37,6 +39,7 @@ interface GiftTicketData {
   status: "ACTIVE" | "CANCELLED" | "USED";
   diagnoses?: Array<{
     id: string;
+    userKey?: string;
     authorName?: string;
     total_score: number;
     created_at?: string;
@@ -47,6 +50,7 @@ export default function GiftTicketPage() {
   const { ticketId } = useParams<{ ticketId: string }>();
   const navigate = useNavigate();
   const [ticket, setTicket] = useState<GiftTicketData | null>(null);
+  const [myCompletedDiagId, setMyCompletedDiagId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [claiming, setClaiming] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -96,12 +100,34 @@ export default function GiftTicketPage() {
                 ? [...json.ticket.diagnoses]
                 : [];
 
+              let detectedMyDiagId: string | null = null;
+              if (currentUserKey) {
+                const matchedByUser = serverDiags.find(
+                  (sd) =>
+                    sd?.userKey &&
+                    String(sd.userKey).trim().toLowerCase() === currentUserKey
+                );
+                if (matchedByUser?.id) {
+                  detectedMyDiagId = String(matchedByUser.id);
+                }
+              }
+
               // Also check this device's localStorage diagnoses completed after ticket purchase
               try {
                 const ticketCreatedMs = new Date(json.ticket.createdAt || 0).getTime() || 0;
-                const localList = JSON.parse(
-                  localStorage.getItem("heartsync_local_diagnoses") || "[]"
-                );
+                const diagOwner = String(
+                  localStorage.getItem("heartsync_diagnoses_owner") || ""
+                )
+                  .trim()
+                  .toLowerCase();
+                const ownerMatchesDevice =
+                  !diagOwner ||
+                  diagOwner === "guest" ||
+                  (currentUserKey && diagOwner === currentUserKey);
+
+                const localList = ownerMatchesDevice
+                  ? JSON.parse(localStorage.getItem("heartsync_local_diagnoses") || "[]")
+                  : [];
                 if (Array.isArray(localList)) {
                   for (const d of localList) {
                     if (!d || !d.id) continue;
@@ -110,31 +136,38 @@ export default function GiftTicketPage() {
                     const isEligible =
                       String(d.gift_ticket_id || "") === cleanId ||
                       (ticketCreatedMs > 0 && dMs >= ticketCreatedMs - 60000);
-                    if (
-                      isEligible &&
-                      !serverDiags.some((sd) => String(sd.id) === String(d.id))
-                    ) {
-                      serverDiags.push({
-                        id: String(d.id),
-                        total_score: Number(d.total_score) || 0,
-                        created_at: d.created_at,
-                      });
-                      // Attach to server in background so partner's device also sees 1/2 completed
-                      fetch("/api/user-sync", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          action: "attach_gift_diagnosis",
-                          ticketId: cleanId,
+                    if (isEligible) {
+                      if (!detectedMyDiagId) {
+                        detectedMyDiagId = String(d.id);
+                      }
+                      if (!serverDiags.some((sd) => String(sd.id) === String(d.id))) {
+                        serverDiags.push({
+                          id: String(d.id),
                           userKey: currentUserKey || "",
-                          diagnosis: d,
-                        }),
-                      }).catch(() => {});
+                          total_score: Number(d.total_score) || 0,
+                          created_at: d.created_at,
+                        });
+                        // Attach to server in background so partner's device also sees 1/2 completed
+                        fetch("/api/user-sync", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            action: "attach_gift_diagnosis",
+                            ticketId: cleanId,
+                            userKey: currentUserKey || "",
+                            diagnosis: d,
+                          }),
+                        }).catch(() => {});
+                      }
                     }
                   }
                 }
               } catch {
                 // ignore
+              }
+
+              if (!cancelled) {
+                setMyCompletedDiagId(detectedMyDiagId);
               }
 
               serverTicket = {
@@ -449,6 +482,14 @@ export default function GiftTicketPage() {
                   <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-black text-[10px] inline-flex items-center gap-1">
                     <XCircle className="w-3 h-3" /> 결제 취소됨
                   </span>
+                ) : completedCount >= 2 ? (
+                  <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 font-black text-[10px]">
+                    2인 진단 모두 완료
+                  </span>
+                ) : completedCount === 1 ? (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-black text-[10px]">
+                    전액 결제 완료 (1회 완료 · 연인 1회 남음)
+                  </span>
                 ) : (
                   <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-black text-[10px]">
                     전액 결제 완료 (2인 무료 사용 가능)
@@ -463,43 +504,99 @@ export default function GiftTicketPage() {
 
             {/* Action CTA Buttons */}
             <div className="pt-1 space-y-2.5">
-              <button
-                type="button"
-                disabled={claiming || ticket.status === "CANCELLED"}
-                onClick={handleClaimAndStartDiagnosis}
-                className="w-full py-4 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-pink-600 hover:from-pink-600 hover:to-rose-700 disabled:bg-gray-300 text-white font-black text-base shadow-lg shadow-pink-200 active:scale-98 transition-all flex items-center justify-center gap-2 group"
-              >
-                {claiming ? (
-                  <>
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    <span>이용권 등록 중...</span>
-                  </>
-                ) : (
-                  <>
-                    <Heart className="w-5 h-5 fill-current" />
-                    <span>이 휴대폰에 등록하고 무료 진단 시작</span>
-                    <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                  </>
-                )}
-              </button>
+              {completedCount >= 2 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetId =
+                      myCompletedDiagId ||
+                      ticket.diagnoses?.[ticket.diagnoses.length - 1]?.id;
+                    if (targetId) {
+                      navigate(`/result/${targetId}`);
+                    } else {
+                      navigate("/my");
+                    }
+                  }}
+                  className="w-full py-4 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-600 hover:from-purple-700 hover:to-rose-700 text-white font-black text-base shadow-lg shadow-purple-200 active:scale-98 transition-all flex items-center justify-center gap-2 group"
+                >
+                  <Users className="w-5 h-5" />
+                  <span>두 사람의 시선 차이 비교 리포트 보기</span>
+                  <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                </button>
+              ) : myCompletedDiagId ? (
+                <>
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-xs text-emerald-800 font-bold flex items-center justify-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                    <span>이 휴대폰의 무료 진단(1회)이 완료되었습니다!</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleShareToPartner}
+                    className="w-full py-4 rounded-2xl bg-[#FEE500] hover:bg-[#FDD835] text-[#381E1F] font-black text-sm flex items-center justify-center gap-2 transition-colors shadow-md"
+                  >
+                    {copied ? (
+                      <>
+                        <Check className="w-4 h-4 text-emerald-700" />
+                        <span>선물 티켓 링크 복사됨! (카톡에 붙여넣기)</span>
+                      </>
+                    ) : (
+                      <>
+                        <Share2 className="w-4 h-4" />
+                        <span>연인 휴대폰으로 이 선물 티켓 보내기</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/result/${myCompletedDiagId}`)}
+                    className="w-full py-3.5 rounded-2xl bg-white border-2 border-pink-200 hover:bg-pink-50 text-pink-700 font-extrabold text-sm flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <FileText className="w-4 h-4" />
+                    <span>완료한 내 진단 결과 · 리포트 보기</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={claiming || ticket.status === "CANCELLED"}
+                    onClick={handleClaimAndStartDiagnosis}
+                    className="w-full py-4 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-pink-600 hover:from-pink-600 hover:to-rose-700 disabled:bg-gray-300 text-white font-black text-base shadow-lg shadow-pink-200 active:scale-98 transition-all flex items-center justify-center gap-2 group"
+                  >
+                    {claiming ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        <span>이용권 등록 중...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Heart className="w-5 h-5 fill-current" />
+                        <span>이 휴대폰에 등록하고 무료 진단 시작</span>
+                        <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                      </>
+                    )}
+                  </button>
 
-              <button
-                type="button"
-                onClick={handleShareToPartner}
-                className="w-full py-3.5 rounded-2xl bg-[#FEE500] hover:bg-[#FDD835] text-[#381E1F] font-extrabold text-sm flex items-center justify-center gap-2 transition-colors shadow-xs"
-              >
-                {copied ? (
-                  <>
-                    <Check className="w-4 h-4 text-emerald-700" />
-                    <span>선물 티켓 링크 복사됨! (카톡에 붙여넣기)</span>
-                  </>
-                ) : (
-                  <>
-                    <Share2 className="w-4 h-4" />
-                    <span>연인 휴대폰으로 이 선물 티켓 보내기</span>
-                  </>
-                )}
-              </button>
+                  <button
+                    type="button"
+                    onClick={handleShareToPartner}
+                    className="w-full py-3.5 rounded-2xl bg-[#FEE500] hover:bg-[#FDD835] text-[#381E1F] font-extrabold text-sm flex items-center justify-center gap-2 transition-colors shadow-xs"
+                  >
+                    {copied ? (
+                      <>
+                        <Check className="w-4 h-4 text-emerald-700" />
+                        <span>선물 티켓 링크 복사됨! (카톡에 붙여넣기)</span>
+                      </>
+                    ) : (
+                      <>
+                        <Share2 className="w-4 h-4" />
+                        <span>연인 휴대폰으로 이 선물 티켓 보내기</span>
+                      </>
+                    )}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
