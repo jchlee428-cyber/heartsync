@@ -14,17 +14,48 @@ declare global {
 
 const DEFAULT_SHARE_IMAGE =
   "https://www.heartsync.kr/icons/icon-512x512.png";
+const DEFAULT_KAKAO_JS_KEY = "fc4dbfdec9c4cc8cc4bc5e305d19d514";
+const KAKAO_SDK_URL = "https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js";
 
 function getKakaoJsKey(): string {
   return String(
     (import.meta as any).env?.VITE_KAKAO_JS_KEY ||
       (window as any).__HEARTSYNC_KAKAO_JS_KEY__ ||
-      ""
+      DEFAULT_KAKAO_JS_KEY
   ).trim();
 }
 
-function ensureKakaoInitialized(): boolean {
-  if (typeof window === "undefined" || !window.Kakao) return false;
+function loadKakaoSdkScript(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  if (window.Kakao) return Promise.resolve();
+
+  return new Promise((resolve) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      `script[src="${KAKAO_SDK_URL}"]`
+    );
+    if (existing) {
+      existing.addEventListener("load", () => resolve(), { once: true });
+      existing.addEventListener("error", () => resolve(), { once: true });
+      setTimeout(() => resolve(), 1500);
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = KAKAO_SDK_URL;
+    script.crossOrigin = "anonymous";
+    script.onload = () => resolve();
+    script.onerror = () => resolve();
+    document.head.appendChild(script);
+  });
+}
+
+async function ensureKakaoInitialized(): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  if (!window.Kakao) {
+    await loadKakaoSdkScript();
+  }
+  if (!window.Kakao) return false;
+
   const jsKey = getKakaoJsKey();
   if (!jsKey) return false;
 
@@ -61,7 +92,7 @@ export async function shareViaKakaoTalk({
   imageUrl = DEFAULT_SHARE_IMAGE,
 }: KakaoSharePayload): Promise<void> {
   // 1. Official KakaoTalk Share SDK (works directly on PC & Mobile)
-  if (ensureKakaoInitialized() && window.Kakao?.Share) {
+  if ((await ensureKakaoInitialized()) && window.Kakao?.Share) {
     try {
       window.Kakao.Share.sendDefault({
         objectType: "feed",
