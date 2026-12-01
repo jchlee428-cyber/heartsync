@@ -6,7 +6,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Heart, Mail, Sparkles, User, ShieldCheck, ArrowRight, Loader2 } from "lucide-react";
+import { Heart, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { getDeterministicUserIdentity, syncUserDataWithCloud } from "@/lib/userSync";
 
@@ -24,12 +24,9 @@ export default function LoginModal({
   redirectUrl,
 }: LoginModalProps) {
   const [loadingProvider, setLoadingProvider] = useState<string | null>(null);
-  const [showEmailForm, setShowEmailForm] = useState(false);
-  const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
 
   const handleLogin = async (
-    provider: "kakao" | "naver" | "google" | "email" | "demo",
+    provider: "kakao" | "naver" | "google",
     extraData?: { email?: string; name?: string }
   ) => {
     setLoadingProvider(provider);
@@ -38,8 +35,6 @@ export default function LoginModal({
         kakao: "카카오",
         naver: "네이버",
         google: "Google",
-        email: "이메일",
-        demo: "체험",
       };
 
       let token: string | null = null;
@@ -47,8 +42,8 @@ export default function LoginModal({
 
       const deterministic = getDeterministicUserIdentity(
         provider,
-        extraData?.email || (provider === "email" ? email : undefined),
-        extraData?.name || (provider === "email" ? name : undefined),
+        extraData?.email,
+        extraData?.name,
         false
       );
 
@@ -204,98 +199,6 @@ export default function LoginModal({
               </>
             )}
           </button>
-
-          {/* Divider */}
-          <div className="relative py-1">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t border-gray-100" />
-            </div>
-            <div className="relative flex justify-center text-[11px] uppercase">
-              <span className="bg-white px-3 text-gray-400 font-medium">
-                또는 이메일 / 테스트 계정
-              </span>
-            </div>
-          </div>
-
-          {/* Email toggle & form */}
-          {!showEmailForm ? (
-            <button
-              onClick={() => setShowEmailForm(true)}
-              className="w-full flex items-center justify-center gap-2 py-2.5 text-xs font-semibold text-gray-500 hover:text-gray-800 transition-colors"
-            >
-              <Mail className="w-3.5 h-3.5" />
-              <span>이메일 주소로 로그인 / 회원가입</span>
-            </button>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!email) {
-                  toast.warning("이메일을 입력해주세요.");
-                  return;
-                }
-                handleLogin("email");
-              }}
-              className="space-y-2 bg-gray-50 p-3.5 rounded-2xl border border-gray-100"
-            >
-              <input
-                type="email"
-                placeholder="이메일 주소 (예: user@example.com)"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full text-xs px-3 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-pink-400"
-                required
-              />
-              <input
-                type="text"
-                placeholder="이름 / 닉네임 (선택 사항)"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full text-xs px-3 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-pink-400"
-              />
-              <button
-                type="submit"
-                disabled={!!loadingProvider}
-                className="w-full py-2.5 bg-gray-900 text-white text-xs font-bold rounded-xl hover:bg-black transition-colors"
-              >
-                {loadingProvider === "email" ? "로그인 중..." : "이메일로 계속하기"}
-              </button>
-            </form>
-          )}
-
-          {/* 빠른 체험 데모 계정 (개발 및 테스트용 원클릭 칩) */}
-          <div className="bg-pink-50/50 rounded-2xl p-3 border border-pink-100/70">
-            <p className="text-[11px] font-bold text-pink-700 flex items-center gap-1 mb-2">
-              <Sparkles className="w-3.5 h-3.5 text-pink-500" />
-              빠른 커플 체험 계정 (원클릭 로그인):
-            </p>
-            <div className="flex gap-2">
-              <button
-                onClick={() =>
-                  handleLogin("demo", {
-                    name: "지민 (여성 파트너)",
-                    email: "jimin@heartsync.co.kr",
-                  })
-                }
-                disabled={!!loadingProvider}
-                className="flex-1 py-1.5 px-2 bg-white hover:bg-pink-100 text-gray-700 hover:text-pink-700 text-[11px] font-semibold rounded-xl border border-pink-200 shadow-2xs transition-all active:scale-95"
-              >
-                👩 지민 (파트너 A)
-              </button>
-              <button
-                onClick={() =>
-                  handleLogin("demo", {
-                    name: "민준 (남성 파트너)",
-                    email: "minjun@heartsync.co.kr",
-                  })
-                }
-                disabled={!!loadingProvider}
-                className="flex-1 py-1.5 px-2 bg-white hover:bg-blue-100 text-gray-700 hover:text-blue-700 text-[11px] font-semibold rounded-xl border border-pink-200 shadow-2xs transition-all active:scale-95"
-              >
-                👨 민준 (파트너 B)
-              </button>
-            </div>
-          </div>
 
           {/* Privacy & Terms Checkboxes (PG 및 휴대폰결제 심사 필수 요건) */}
           <div className="bg-gray-50 rounded-xl p-3 border border-gray-200/80 space-y-1.5 text-left">
