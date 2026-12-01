@@ -16,11 +16,11 @@ export default function Footer({ className = "" }: FooterProps) {
         {/* ── 1. 필수 법적 정책 링크 (Toss Payments Audit Links) ── */}
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[13px] sm:text-[14px] font-medium text-gray-600">
           <Link to="/terms" className="hover:text-gray-900 transition-colors font-semibold text-gray-800 underline underline-offset-4">
-            서비스 이용약관 (주식회사 레드뱅크)
+            서비스 이용약관
           </Link>
           <span className="text-gray-300">|</span>
           <Link to="/privacy" className="hover:text-gray-900 transition-colors font-semibold text-gray-800 underline underline-offset-4">
-            개인정보처리방침 (주식회사 레드뱅크)
+            개인정보처리방침
           </Link>
           <span className="text-gray-300">|</span>
           <button
