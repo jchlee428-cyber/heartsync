@@ -36,32 +36,6 @@ export default function Footer({ className = "" }: FooterProps) {
           </Link>
         </div>
 
-        {/* ── 1-2. 홈페이지 하단 이용약관 및 개인정보처리방침 핵심 내용 기재 (휴대폰 결제 심사 필수 요건) ── */}
-        <div className="bg-white border border-gray-200/80 rounded-2xl p-4 text-[12.5px] sm:text-[13px] leading-[1.7] text-gray-600 space-y-3 shadow-2xs">
-          <div>
-            <p className="font-bold text-gray-800 text-[13px] sm:text-[13.5px]">
-              📋 [서비스 이용약관 요약 — 상호명: 주식회사 레드뱅크]
-            </p>
-            <p className="text-gray-600 mt-1">
-              본 약관은 <strong className="font-semibold text-gray-800">주식회사 레드뱅크</strong>(사업자등록번호: 132-86-23186, 대표자: 이종철)가 운영하는 HeartSync 서비스의 이용조건·절차 및 회원·비회원 구매자의 권리·의무를 규정합니다. 유료 디지털 콘텐츠는 단건 결제로 제공(최대 이용기간 30일, 선물 티켓 등록 유효기간 결제일로부터 30일)되며, 미사용 시 7일 이내 100% 환불을 보장합니다.{" "}
-              <Link to="/terms" className="text-pink-600 font-semibold underline underline-offset-2">
-                [이용약관 전문보기]
-              </Link>
-            </p>
-          </div>
-          <div className="pt-2.5 border-t border-gray-100">
-            <p className="font-bold text-gray-800 text-[13px] sm:text-[13.5px]">
-              🔒 [개인정보처리방침 요약 — 상호명: 주식회사 레드뱅크]
-            </p>
-            <p className="text-gray-600 mt-1">
-              <strong className="font-semibold text-gray-800">주식회사 레드뱅크</strong>(개인정보보호책임자: 이종철, 연락처: 1599-9573)는 회원 가입, 비회원 구매·선물하기 결제, AI 진단 리포트 제공을 위해 최소한의 개인정보(이메일, 성명/연락처, 결제기록)를 수집하며, 회원 탈퇴 또는 목적 달성 시 지체 없이 파기합니다(전자상거래법상 결제·계약 기록 5년 보관, 결제 처리 위탁: 토스페이먼츠).{" "}
-              <Link to="/privacy" className="text-blue-600 font-semibold underline underline-offset-2">
-                [개인정보처리방침 전문보기]
-              </Link>
-            </p>
-          </div>
-        </div>
-
         {/* ── 2. 의료법 및 심리상담 법적 리스크 방어 (면책 조항 필수) ── */}
         <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 text-[13px] leading-[1.68] text-amber-900 shadow-2xs">
           <div className="flex items-center gap-1.5 font-bold mb-1.5 text-amber-950 text-[13.5px]">
