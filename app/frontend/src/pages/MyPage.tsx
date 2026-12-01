@@ -7,7 +7,7 @@ import LoginModal from "@/components/LoginModal";
 import RelationshipTrendTracker from "@/components/RelationshipTrendTracker";
 import DailyRoutineCard from "@/components/DailyRoutineCard";
 import Footer from "@/components/Footer";
-import { syncUserDataWithCloud, deleteSyncedDiagnosis, getDeletedDiagnosisIds, clearUserSessionOnLogout, clearLocalDiagnosisCache } from "@/lib/userSync";
+import { syncUserDataWithCloud, deleteSyncedDiagnosis, getDeletedDiagnosisIds, clearUserSessionOnLogout, clearLocalDiagnosisCache, deleteUserAccountPermanently } from "@/lib/userSync";
 
 const client = createClient();
 
@@ -127,6 +127,8 @@ export default function MyPage() {
   const [notificationsExpanded, setNotificationsExpanded] = useState(true);
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [showWithdrawModal, setShowWithdrawModal] = useState(false);
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
 
   const draftAnswersRaw = typeof window !== "undefined" ? localStorage.getItem("heartsync_draft_answers") : null;
@@ -1628,20 +1630,7 @@ export default function MyPage() {
               </span>
               <button
                 type="button"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      "정말로 회원 탈퇴를 진행하시겠습니까?\n탈퇴 즉시 계정 정보 및 저장된 진단·상담 데이터가 모두 파기되며 복구할 수 없습니다."
-                    )
-                  ) {
-                    localStorage.removeItem("token");
-                    localStorage.removeItem("user");
-                    localStorage.removeItem("heartsync_active_plan");
-                    localStorage.setItem("isLougOutManual", "true");
-                    toast.success("회원 탈퇴 및 개인정보 파기가 정상적으로 완료되었습니다.");
-                    navigate("/");
-                  }
-                }}
+                onClick={() => setShowWithdrawModal(true)}
                 className="text-[11px] font-semibold text-gray-400 hover:text-red-500 underline transition-colors"
               >
                 회원 탈퇴하기
@@ -1653,6 +1642,67 @@ export default function MyPage() {
         {/* Footer for Legal & Business Compliance */}
         <Footer className="pb-16 mt-12" />
       </main>
+
+      {/* Account Withdrawal Confirmation Modal */}
+      {showWithdrawModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm px-5">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-red-50 mx-auto mb-4">
+              <AlertTriangle className="w-6 h-6 text-red-500" />
+            </div>
+            <h3 className="text-base font-bold text-gray-900 text-center mb-2">
+              정말로 회원 탈퇴하시겠습니까?
+            </h3>
+            <p className="text-xs text-gray-500 text-center leading-relaxed mb-6">
+              탈퇴 즉시 계정에 보관된 <strong>모든 진단 점수와 AI 분석 리포트가 영구 파기</strong>되며 복구할 수 없습니다.
+              <br />
+              <span className="text-[11px] text-gray-400">
+                (단, 전자상거래법에 따른 결제·환불 기록은 법정 기간 보관됩니다)
+              </span>
+            </p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setShowWithdrawModal(false)}
+                disabled={isWithdrawing}
+                className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                disabled={isWithdrawing}
+                onClick={async () => {
+                  setIsWithdrawing(true);
+                  try {
+                    try {
+                      await client.auth.logout();
+                    } catch {
+                      // ignore
+                    }
+                    await deleteUserAccountPermanently();
+                    setShowWithdrawModal(false);
+                    toast.success("회원 탈퇴 및 진단 데이터 영구 파기가 완료되었습니다.");
+                    navigate("/");
+                  } finally {
+                    setIsWithdrawing(false);
+                  }
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-red-500 text-white text-sm font-semibold hover:bg-red-600 transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5"
+              >
+                {isWithdrawing ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    처리 중...
+                  </>
+                ) : (
+                  <span>탈퇴 확인</span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Delete Confirmation Modal */}
       {deleteConfirmId !== null && (

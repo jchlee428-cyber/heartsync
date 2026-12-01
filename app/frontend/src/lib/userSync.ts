@@ -425,6 +425,51 @@ export async function clearUserSessionOnLogout(): Promise<void> {
   window.dispatchEvent(new Event("heartsync-auth-changed"));
 }
 
+/**
+ * Permanently deletes the current user's cloud-stored diagnoses & AI reports
+ * and wipes all local session, diagnosis, draft, and plan caches upon withdrawal.
+ */
+export async function deleteUserAccountPermanently(): Promise<void> {
+  if (typeof window === "undefined") return;
+  const currentKey = getCurrentUserKey();
+
+  if (currentKey) {
+    try {
+      await fetch("/api/user-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "delete_account",
+          userKey: currentKey,
+        }),
+      });
+    } catch {
+      // ignore network failure during local wipe
+    }
+  }
+
+  clearLocalDiagnosisCache();
+  localStorage.removeItem(DELETED_DIAG_IDS_KEY);
+  localStorage.removeItem("heartsync_draft_answers");
+  localStorage.removeItem("heartsync_draft_q");
+  localStorage.removeItem("token");
+  localStorage.removeItem("user");
+  localStorage.removeItem("heartsync_user");
+  localStorage.removeItem("isLoggedIn");
+  localStorage.removeItem("auth_token");
+  localStorage.removeItem("access_token");
+  localStorage.removeItem("heartsync_orders");
+  localStorage.removeItem("heartsync_orders_owner");
+  localStorage.removeItem("heartsync_active_plan");
+  localStorage.removeItem("heartsync_active_test_plan");
+  localStorage.removeItem("heartsync_test_paid");
+  localStorage.removeItem("heartsync_claimed_gift_ticket");
+  localStorage.removeItem("heartsync_alimtalk_phone");
+  localStorage.removeItem("heartsync_alimtalk_subscribed");
+  localStorage.setItem("isLougOutManual", "true");
+  window.dispatchEvent(new Event("heartsync-auth-changed"));
+}
+
 export async function fetchRemoteDiagnosisById(
   diagnosisId: string | number
 ): Promise<any | null> {

@@ -551,8 +551,8 @@ function collectGiftTicketDiagnoses(cleanTicketId, orderId, createdMs, buyerUser
     const deletedSet = new Set((uBucket.deletedDiagnosisIds || []).map(String));
     const ownsGiftOrder = Array.isArray(uBucket.orders)
       ? uBucket.orders.some(
-          (o) => o && o.status === "paid" && String(o.order_id || "") === orderId
-        )
+        (o) => o && o.status === "paid" && String(o.order_id || "") === orderId
+      )
       : false;
     const claimedThisTicket = String(uBucket.claimedGiftTicketId || "") === cleanTicketId;
     const isKnownBuyer =
@@ -808,6 +808,44 @@ export default async function handler(req, res) {
     try {
       const body =
         typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
+
+      // Account Withdrawal: Permanently purge user's stored diagnoses, reports & session state
+      if (body.action === "delete_account" && body.userKey) {
+        const uKey = normalizeUserKey(body.userKey);
+        const bucket = ensureUserBucket(uKey);
+        const purgedIds = new Set((bucket.deletedDiagnosisIds || []).map(String));
+
+        for (const d of bucket.diagnoses || []) {
+          if (d && d.id) {
+            const idStr = String(d.id);
+            purgedIds.add(idStr);
+            delete memoryStore.diagnosesById[idStr];
+          }
+        }
+
+        // Also remove purged diagnoses from any gift ticket comparison lists
+        for (const tKey of Object.keys(memoryStore.giftTicketsById || {})) {
+          const tk = memoryStore.giftTicketsById[tKey];
+          if (tk && Array.isArray(tk.diagnoses)) {
+            tk.diagnoses = tk.diagnoses.filter(
+              (item) => item && !purgedIds.has(String(item.id)) && item.userKey !== uKey
+            );
+          }
+        }
+
+        bucket.diagnoses = [];
+        bucket.deletedDiagnosisIds = Array.from(purgedIds).slice(-300);
+        bucket.claimedGiftTicketId = null;
+        bucket.activePlan = null;
+        bucket.withdrawnAt = new Date().toISOString();
+        bucket.updatedAt = new Date().toISOString();
+        saveStore();
+
+        return res.status(200).json({
+          success: true,
+          purgedCount: purgedIds.size,
+        });
+      }
 
       // Gift Ticket Action 1: Save gift metadata before payment
       if (body.action === "save_gift_ticket" && body.ticketId) {
