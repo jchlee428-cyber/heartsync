@@ -12,6 +12,7 @@ import RelationshipTrendTracker from "@/components/RelationshipTrendTracker";
 import Footer from "@/components/Footer";
 import { analyzeDiagnosisAnswers } from "@/lib/diagnosisAnalysis";
 import { syncUserDataWithCloud, fetchRemoteDiagnosisById } from "@/lib/userSync";
+import { shareViaKakaoTalk } from "@/lib/kakaoShare";
 
 const client = createClient();
 
@@ -1154,14 +1155,21 @@ ${topWeakLines}
     }
   }, [getShareText, getShareUrl]);
 
-  const handleKakaoShare = useCallback(() => {
-    const text = encodeURIComponent(getShareText());
-    const url = encodeURIComponent(getShareUrl());
-    const kakaoUrl = `https://story.kakao.com/share?url=${url}&text=${text}`;
-    window.open(kakaoUrl, "_blank", "noopener,noreferrer,width=600,height=500");
+  const handleKakaoShare = useCallback(async () => {
     setShowShareMenu(false);
-    toast.success("카카오 공유 창이 열렸습니다.");
-  }, [getShareText, getShareUrl]);
+    const parsedScores = diagnosis?.scores
+      ? typeof diagnosis.scores === "string"
+        ? JSON.parse(diagnosis.scores)
+        : diagnosis.scores
+      : {};
+    const grade = getOverallGrade(diagnosis?.total_score || 0, parsedScores?.conflict);
+    await shareViaKakaoTalk({
+      title: "💕 HeartSync 커플 관계 진단 결과",
+      description: `종합 점수: ${diagnosis?.total_score || 0}/250 (${grade.grade}) — AI 심리학 기반 심층 분석 리포트를 확인해보세요!`,
+      url: getShareUrl(),
+      buttonTitle: "분석 리포트 확인하기",
+    });
+  }, [diagnosis, getShareUrl]);
 
   const handleEmailShare = useCallback(() => {
     const subject = encodeURIComponent("💕 HeartSync 커플 관계 진단 리포트");
@@ -1738,8 +1746,8 @@ ${topWeakLines}
                                 </svg>
                               </div>
                               <div>
-                                <p className="text-sm font-semibold text-gray-800">카카오톡</p>
-                                <p className="text-[10px] text-gray-400">카카오스토리로 공유</p>
+                                <p className="text-sm font-semibold text-gray-800">카카오톡 공유</p>
+                                <p className="text-[10px] text-gray-400">카카오톡 대화방으로 전송</p>
                               </div>
                             </button>
                             <button

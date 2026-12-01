@@ -23,6 +23,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import BottomNav from "@/components/BottomNav";
 import { getCurrentUserKey, syncUserDataWithCloud } from "@/lib/userSync";
+import { shareViaKakaoTalk } from "@/lib/kakaoShare";
 
 interface GiftTicketData {
   ticketId: string;
@@ -259,31 +260,14 @@ export default function GiftTicketPage() {
   const handleShareToPartner = async () => {
     if (!ticket) return;
     const shareUrl = `${window.location.origin}/gift/${ticket.ticketId}`;
-    const shareText = `🎁 [HeartSync 모바일 선물 도착]\n"${ticket.loveLetter}"\n\n아래 링크를 눌러 2인 커플 정밀 진단권을 무료로 등록하고 진단을 시작해보세요!\n${shareUrl}`;
-
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: `[HeartSync] ${ticket.planName} 선물 티켓`,
-          text: shareText,
-          url: shareUrl,
-        });
-        return;
-      } catch {
-        // User cancelled share sheet or unsupported; copy to clipboard instead
-      }
-    }
-
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
-      toast.success("선물 티켓 링크가 복사되었습니다!", {
-        description: "카카오톡이나 문자에 붙여넣어 연인에게 전송해주세요.",
-      });
-      setTimeout(() => setCopied(false), 2500);
-    } catch {
-      toast.error("링크 복사에 실패했습니다.");
-    }
+    await shareViaKakaoTalk({
+      title: `🎁 [HeartSync] ${ticket.planName} 선물 도착`,
+      description: `"${ticket.loveLetter}" — 링크를 열어 무료로 2인 커플 정밀 진단을 시작해보세요!`,
+      url: shareUrl,
+      buttonTitle: "선물 티켓 열고 진단하기",
+    });
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
   };
 
   const handleClaimAndStartDiagnosis = async () => {

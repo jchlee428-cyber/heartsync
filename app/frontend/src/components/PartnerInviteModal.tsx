@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Heart, Copy, Check, MessageCircle, Sparkles, Share2, Users, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
+import { shareViaKakaoTalk } from "@/lib/kakaoShare";
 
 interface PartnerInviteModalProps {
   isOpen: boolean;
@@ -76,29 +77,15 @@ ${getInviteUrl()}`;
     }
   };
 
-  const handleKakaoShare = () => {
+  const handleKakaoShare = async () => {
     const inviteUrl = getInviteUrl();
-    const text = `💕 ${myName}님이 ${partnerName}님과의 커플 정밀 진단을 완료했습니다!\n${partnerName}님도 참여하여 두 사람의 속마음 싱크로율을 확인해보세요.`;
-    
-    // 1. Try native Web Share if supported on mobile
-    if (navigator.share) {
-      navigator
-        .share({
-          title: "HeartSync 커플 관계 진단 초대",
-          text: text,
-          url: inviteUrl,
-        })
-        .catch(() => {});
-      return;
-    }
-
-    // 2. Fallback to Kakao Story / Link clipboard
-    const kakaoShareUrl = `https://story.kakao.com/share?url=${encodeURIComponent(
-      inviteUrl
-    )}&text=${encodeURIComponent(text)}`;
-    window.open(kakaoShareUrl, "_blank", "noopener,noreferrer,width=600,height=500");
-    toast.success("카카오 공유 창이 열렸습니다. (클립보드에도 초대장이 복사되었습니다)");
-    navigator.clipboard.writeText(getInviteMessage()).catch(() => {});
+    const desc = `${myName}님이 ${partnerName}님과의 커플 정밀 진단을 완료했습니다! ${partnerName}님도 참여하여 두 사람의 속마음 싱크로율을 확인해보세요.`;
+    await shareViaKakaoTalk({
+      title: "💕 [HeartSync] 커플 관계 진단 초대장",
+      description: desc,
+      url: inviteUrl,
+      buttonTitle: "진단 참여하고 결과 맞추기",
+    });
   };
 
   return (

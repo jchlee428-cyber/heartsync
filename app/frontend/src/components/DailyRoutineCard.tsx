@@ -14,6 +14,7 @@ import {
 import { toast } from "sonner";
 import AlimtalkRoutineModal from "./AlimtalkRoutineModal";
 import ImprovementProgramModal from "./ImprovementProgramModal";
+import { shareViaKakaoTalk } from "@/lib/kakaoShare";
 
 interface DailyRoutineCardProps {
   partnerName?: string;
@@ -77,10 +78,13 @@ export default function DailyRoutineCard({
     }
   };
 
-  const handleKakaoShare = () => {
-    const text = `💕 [HeartSync 오늘 퇴근길 질문]\n"${currentQ.question}"\n\n(오늘 밤 우리 함께 이야기 나눠보자!)`;
-    const kakaoUrl = `https://story.kakao.com/share?url=${encodeURIComponent(window.location.origin)}&text=${encodeURIComponent(text)}`;
-    window.open(kakaoUrl, "_blank", "width=600,height=500");
+  const handleKakaoShare = async () => {
+    await shareViaKakaoTalk({
+      title: "💕 [HeartSync 오늘 퇴근길 질문]",
+      description: `"${currentQ.question}" (오늘 밤 우리 함께 이야기 나눠보자!)`,
+      url: window.location.origin,
+      buttonTitle: "HeartSync 열기",
+    });
   };
 
   return (
