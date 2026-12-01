@@ -60,6 +60,16 @@ export default function GiftTicketPage() {
       const cleanId = String(ticketId || "").trim().replace(/^order_/, "");
       let localParsed: any = null;
 
+      // Sync logged-in user's local diagnoses to cloud first so warm container always has latest progress
+      const currentUserKey = getCurrentUserKey();
+      if (currentUserKey) {
+        try {
+          await syncUserDataWithCloud(currentUserKey);
+        } catch {
+          // non-blocking
+        }
+      }
+
       if (cleanId) {
         const raw =
           localStorage.getItem(`heartsync_gift_ticket_${cleanId}`) ||
@@ -82,6 +92,51 @@ export default function GiftTicketPage() {
           if (res.ok) {
             const json = await res.json();
             if (json?.ticket) {
+              let serverDiags: any[] = Array.isArray(json.ticket.diagnoses)
+                ? [...json.ticket.diagnoses]
+                : [];
+
+              // Also check this device's localStorage diagnoses completed after ticket purchase
+              try {
+                const ticketCreatedMs = new Date(json.ticket.createdAt || 0).getTime() || 0;
+                const localList = JSON.parse(
+                  localStorage.getItem("heartsync_local_diagnoses") || "[]"
+                );
+                if (Array.isArray(localList)) {
+                  for (const d of localList) {
+                    if (!d || !d.id) continue;
+                    const idMatch = String(d.id).match(/^local_(\d{13})/);
+                    const dMs = idMatch ? Number(idMatch[1]) : 0;
+                    const isEligible =
+                      String(d.gift_ticket_id || "") === cleanId ||
+                      (ticketCreatedMs > 0 && dMs >= ticketCreatedMs - 60000);
+                    if (
+                      isEligible &&
+                      !serverDiags.some((sd) => String(sd.id) === String(d.id))
+                    ) {
+                      serverDiags.push({
+                        id: String(d.id),
+                        total_score: Number(d.total_score) || 0,
+                        created_at: d.created_at,
+                      });
+                      // Attach to server in background so partner's device also sees 1/2 completed
+                      fetch("/api/user-sync", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          action: "attach_gift_diagnosis",
+                          ticketId: cleanId,
+                          userKey: currentUserKey || "",
+                          diagnosis: d,
+                        }),
+                      }).catch(() => {});
+                    }
+                  }
+                }
+              } catch {
+                // ignore
+              }
+
               serverTicket = {
                 ticketId: json.ticket.ticketId || cleanId,
                 orderId: json.ticket.orderId,
@@ -108,9 +163,7 @@ export default function GiftTicketPage() {
                 createdAt: json.ticket.createdAt || new Date().toISOString(),
                 expiresAt: json.ticket.expiresAt,
                 status: json.status === "CANCELLED" ? "CANCELLED" : "ACTIVE",
-                diagnoses: Array.isArray(json.ticket.diagnoses)
-                  ? json.ticket.diagnoses
-                  : [],
+                diagnoses: serverDiags.slice(-2),
               };
             }
           }
@@ -360,7 +413,7 @@ export default function GiftTicketPage() {
                     {completedCount >= 2
                       ? "두 분 모두 진단 완료! 결과 화면에서 커플 비교표가 열립니다."
                       : completedCount === 1
-                      ? "1분 진단 완료! 나머지 한 분만 완료하면 커플 비교표가 완성됩니다."
+                      ? "1명 진단 완료! 나머지 한 분만 완료하면 커플 비교표가 완성됩니다."
                       : "두 분 모두 아래 버튼을 눌러 각자 50문항 진단을 시작하세요."}
                   </p>
                 </div>

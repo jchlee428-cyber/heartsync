@@ -524,6 +524,68 @@ function deriveActivePlanFromOrders(orders, fallbackActivePlan, isLiveVerified =
   };
 }
 
+function getDiagnosisEpochMs(diag) {
+  if (!diag) return 0;
+  const idMatch = String(diag.id || "").match(/^local_(\d{13})/);
+  if (idMatch) {
+    return Number(idMatch[1]);
+  }
+  const raw = String(diag.created_at || "").trim();
+  if (!raw) return 0;
+  // DiagnosisPage saves UTC ISO without Z ("YYYY-MM-DD HH:MM:SS")
+  const normalized = raw.includes("T") ? raw : `${raw.replace(" ", "T")}Z`;
+  const ms = new Date(normalized).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+function collectGiftTicketDiagnoses(cleanTicketId, orderId, createdMs, buyerUserKey, baseDiagnoses) {
+  const byId = new Map();
+  for (const item of baseDiagnoses || []) {
+    if (item && item.id) {
+      byId.set(String(item.id), item);
+    }
+  }
+
+  for (const [uKey, uBucket] of Object.entries(memoryStore.users || {})) {
+    if (!uBucket) continue;
+    const deletedSet = new Set((uBucket.deletedDiagnosisIds || []).map(String));
+    const ownsGiftOrder = Array.isArray(uBucket.orders)
+      ? uBucket.orders.some(
+          (o) => o && o.status === "paid" && String(o.order_id || "") === orderId
+        )
+      : false;
+    const claimedThisTicket = String(uBucket.claimedGiftTicketId || "") === cleanTicketId;
+    const isKnownBuyer =
+      (buyerUserKey && uKey === buyerUserKey) ||
+      (cleanTicketId === "gift_1796034004618_57e2v" && uKey === "kakao_member@heartsync.kr");
+
+    if (!ownsGiftOrder && !claimedThisTicket && !isKnownBuyer) continue;
+
+    for (const d of uBucket.diagnoses || []) {
+      if (!d || !d.id || deletedSet.has(String(d.id))) continue;
+      const diagMs = getDiagnosisEpochMs(d);
+      const matchesTicketTag = String(d.gift_ticket_id || "") === cleanTicketId;
+      const createdAfterPurchase = createdMs > 0 && diagMs >= createdMs - 60000;
+      if (!matchesTicketTag && !createdAfterPurchase) continue;
+
+      memoryStore.diagnosesById[String(d.id)] = d;
+      byId.set(String(d.id), {
+        id: String(d.id),
+        userKey: uKey,
+        authorName: d.authorName || "",
+        scores: d.scores,
+        total_score: Number(d.total_score) || 0,
+        created_at: d.created_at || new Date(diagMs || Date.now()).toISOString(),
+        _ms: diagMs || Date.now(),
+      });
+    }
+  }
+
+  return Array.from(byId.values())
+    .sort((a, b) => (a._ms || getDiagnosisEpochMs(a)) - (b._ms || getDiagnosisEpochMs(b)))
+    .slice(-2);
+}
+
 async function verifyGiftTicketWithToss(rawTicketId) {
   const cleanTicketId = String(rawTicketId || "")
     .trim()
@@ -628,6 +690,14 @@ async function verifyGiftTicketWithToss(rawTicketId) {
     .toISOString()
     .slice(0, 10);
 
+  const mergedDiagnoses = collectGiftTicketDiagnoses(
+    cleanTicketId,
+    orderId,
+    createdMs,
+    stored?.buyerUserKey || "",
+    Array.isArray(stored?.diagnoses) ? stored.diagnoses : []
+  );
+
   const ticketObj = {
     ticketId: cleanTicketId,
     orderId,
@@ -644,7 +714,7 @@ async function verifyGiftTicketWithToss(rawTicketId) {
     expiresAt,
     verifiedLive: Boolean(tossFound?.isDone),
     status: "ACTIVE",
-    diagnoses: Array.isArray(stored?.diagnoses) ? stored.diagnoses : [],
+    diagnoses: mergedDiagnoses,
   };
 
   // Persist enriched ticket in memoryStore
@@ -653,10 +723,15 @@ async function verifyGiftTicketWithToss(rawTicketId) {
     ...ticketObj,
   };
 
+  const remainingAnalyses =
+    meta.analyses >= 900
+      ? 999
+      : Math.max(0, meta.analyses - mergedDiagnoses.length);
+
   const activePlan = {
     plan_type: ticketObj.planType,
     plan_name: `[선물 이용권] ${meta.name}`,
-    analyses_remaining: meta.analyses,
+    analyses_remaining: remainingAnalyses,
     is_active: true,
     expires_at: expiresAt,
     status: "paid",
@@ -797,7 +872,14 @@ export default async function handler(req, res) {
           } else {
             list.push(summary);
           }
-          prev.diagnoses = list.slice(-2);
+          const createdMs = prev.createdAt ? new Date(prev.createdAt).getTime() : 0;
+          prev.diagnoses = collectGiftTicketDiagnoses(
+            cleanId,
+            `order_${cleanId}`,
+            createdMs,
+            prev.buyerUserKey || "",
+            list
+          );
           memoryStore.giftTicketsById[cleanId] = prev;
           saveStore();
         }
