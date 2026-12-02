@@ -50,7 +50,7 @@ const SAMPLE_QUESTIONS = [
 ];
 
 export default function DailyRoutineCard({
-  partnerName = "지민",
+  partnerName = "연인",
   latestScore = 168,
 }: DailyRoutineCardProps) {
   const [qIndex, setQIndex] = useState(0);
@@ -171,6 +171,8 @@ export default function DailyRoutineCard({
         onClose={() => setIsAlimtalkModalOpen(false)}
         defaultPartnerName={partnerName}
         latestScore={latestScore}
+        selectedTopic={currentQ.topic}
+        selectedQuestion={currentQ.question}
       />
 
       {/* 7-Day & 30-Day Program Modal */}

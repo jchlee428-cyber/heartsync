@@ -4,7 +4,12 @@ import fs from "fs";
 const SOLAPI_BASE_URL = "https://api.solapi.com";
 const DEFAULT_PF_ID = "KA01PF26112004550182658icWjPLsax";
 const DEFAULT_SENDER_PHONE = "01022526825";
+const DEFAULT_D1_QUESTION =
+  "오늘 하루 중 당신을 가장 미소 짓게 했던 순간은 언제였어?";
+const DEFAULT_D1_TOPIC = "소소한 기쁨";
+
 const DEFAULT_TEMPLATES = {
+  d1_dynamic: "KA01TP26120203052943006ocYDINPvH",
   d1: "KA01TP261120051138941SYM5MbAUtAk",
   d7: "KA01TP2611200511399480QPCpDcT5Bi",
   d30: "KA01TP261120051140981onMjfozJFQI",
@@ -16,13 +21,20 @@ function getSolapiConfig() {
     apiKey: String(process.env.SOLAPI_API_KEY || "").trim(),
     apiSecret: String(process.env.SOLAPI_API_SECRET || "").trim(),
     pfId: String(process.env.SOLAPI_PF_ID || DEFAULT_PF_ID).trim(),
-    senderPhone: String(process.env.SOLAPI_SENDER_PHONE || DEFAULT_SENDER_PHONE)
+    senderPhone: String(
+      process.env.SOLAPI_SENDER_PHONE || DEFAULT_SENDER_PHONE
+    )
       .replace(/[^0-9]/g, "")
       .trim(),
     templates: {
+      d1_dynamic: String(
+        process.env.SOLAPI_TEMPLATE_D1_DYNAMIC || DEFAULT_TEMPLATES.d1_dynamic
+      ).trim(),
       d1: String(process.env.SOLAPI_TEMPLATE_D1 || DEFAULT_TEMPLATES.d1).trim(),
       d7: String(process.env.SOLAPI_TEMPLATE_D7 || DEFAULT_TEMPLATES.d7).trim(),
-      d30: String(process.env.SOLAPI_TEMPLATE_D30 || DEFAULT_TEMPLATES.d30).trim(),
+      d30: String(
+        process.env.SOLAPI_TEMPLATE_D30 || DEFAULT_TEMPLATES.d30
+      ).trim(),
     },
   };
 }
@@ -37,10 +49,29 @@ function buildAuthHeader(apiKey, apiSecret) {
   return `HMAC-SHA256 apiKey=${apiKey}, date=${date}, salt=${salt}, signature=${signature}`;
 }
 
-function buildVariables(templateType, partnerName, latestScore) {
+function buildVariables(
+  templateKey,
+  partnerName,
+  latestScore,
+  topic,
+  question
+) {
   const safePartner = String(partnerName || "파트너").trim() || "파트너";
   const safeScore = String(Number(latestScore) || 168);
-  if (templateType === "d1") {
+  const safeTopic = String(topic || DEFAULT_D1_TOPIC).trim() || DEFAULT_D1_TOPIC;
+  const safeQuestion =
+    String(question || DEFAULT_D1_QUESTION)
+      .trim()
+      .replace(/^["']|["']$/g, "") || DEFAULT_D1_QUESTION;
+
+  if (templateKey === "d1_dynamic") {
+    return {
+      "#{파트너명}": safePartner,
+      "#{대화주제}": safeTopic,
+      "#{오늘의질문}": safeQuestion,
+    };
+  }
+  if (templateKey === "d1") {
     return { "#{파트너명}": safePartner };
   }
   return {
@@ -83,18 +114,45 @@ function saveLocalSubscription(record) {
 }
 
 async function fetchTemplateStatus(cfg, templateId) {
-  const res = await fetch(`${SOLAPI_BASE_URL}/kakao/v2/templates/${templateId}`, {
-    method: "GET",
-    headers: {
-      Authorization: buildAuthHeader(cfg.apiKey, cfg.apiSecret),
-      "Content-Type": "application/json",
-    },
-  });
+  const res = await fetch(
+    `${SOLAPI_BASE_URL}/kakao/v2/templates/${templateId}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: buildAuthHeader(cfg.apiKey, cfg.apiSecret),
+        "Content-Type": "application/json",
+      },
+    }
+  );
   const data = await res.json().catch(() => ({}));
   return { ok: res.ok, statusHttp: res.status, data };
 }
 
-async function dispatchAlimtalk(cfg, { to, templateId, variables, scheduledDate }) {
+async function resolveD1TemplateToUse(cfg) {
+  if (cfg.templates.d1_dynamic) {
+    const dynCheck = await fetchTemplateStatus(cfg, cfg.templates.d1_dynamic);
+    if (dynCheck.ok && dynCheck.data?.status === "APPROVED") {
+      return {
+        templateKey: "d1_dynamic",
+        templateId: cfg.templates.d1_dynamic,
+        check: dynCheck,
+        usedStaticFallback: false,
+      };
+    }
+  }
+  const staticCheck = await fetchTemplateStatus(cfg, cfg.templates.d1);
+  return {
+    templateKey: "d1",
+    templateId: cfg.templates.d1,
+    check: staticCheck,
+    usedStaticFallback: true,
+  };
+}
+
+async function dispatchAlimtalk(
+  cfg,
+  { to, templateId, variables, scheduledDate }
+) {
   const payload = {
     messages: [
       {
@@ -136,13 +194,16 @@ export default async function handler(req, res) {
         mode: "unconfigured",
         channel_id: cfg.pfId,
         templates: cfg.templates,
-        message: "SOLAPI_API_KEY 및 SOLAPI_API_SECRET 환경변수 설정이 필요합니다.",
+        message:
+          "SOLAPI_API_KEY 및 SOLAPI_API_SECRET 환경변수 설정이 필요합니다.",
       });
     }
 
     try {
       const listRes = await fetch(
-        `${SOLAPI_BASE_URL}/kakao/v2/templates?channelId=${encodeURIComponent(cfg.pfId)}`,
+        `${SOLAPI_BASE_URL}/kakao/v2/templates?channelId=${encodeURIComponent(
+          cfg.pfId
+        )}`,
         {
           headers: {
             Authorization: buildAuthHeader(cfg.apiKey, cfg.apiSecret),
@@ -155,7 +216,8 @@ export default async function handler(req, res) {
         return res.status(200).json({
           configured: false,
           mode: "auth_error",
-          message: listData?.errorMessage || "솔라피 인증 확인에 실패했습니다.",
+          message:
+            listData?.errorMessage || "솔라피 인증 확인에 실패했습니다.",
         });
       }
 
@@ -164,17 +226,25 @@ export default async function handler(req, res) {
         byId[item.templateId] = item.status;
       }
 
+      const d1DynamicStatus = byId[cfg.templates.d1_dynamic] || "UNKNOWN";
+      const d1StaticStatus = byId[cfg.templates.d1] || "UNKNOWN";
+
       const statuses = {
-        d1: byId[cfg.templates.d1] || "UNKNOWN",
+        d1: d1DynamicStatus === "APPROVED" ? "APPROVED" : d1StaticStatus,
+        d1_dynamic: d1DynamicStatus,
         d7: byId[cfg.templates.d7] || "UNKNOWN",
         d30: byId[cfg.templates.d30] || "UNKNOWN",
       };
-      const allApproved = Object.values(statuses).every((s) => s === "APPROVED");
-      const anyApproved = Object.values(statuses).some((s) => s === "APPROVED");
+      const coreApproved = [statuses.d1, statuses.d7, statuses.d30].every(
+        (s) => s === "APPROVED"
+      );
+      const anyApproved = [statuses.d1, statuses.d7, statuses.d30].some(
+        (s) => s === "APPROVED"
+      );
 
       return res.status(200).json({
         configured: true,
-        mode: allApproved ? "live" : anyApproved ? "partial_live" : "inspecting",
+        mode: coreApproved ? "live" : anyApproved ? "partial_live" : "inspecting",
         channel_id: cfg.pfId,
         statuses,
       });
@@ -192,7 +262,8 @@ export default async function handler(req, res) {
   }
 
   try {
-    const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
+    const body =
+      typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
     const action = String(body.action || "send_test").trim();
     const cleanPhone = String(body.phone || "").replace(/[^0-9]/g, "");
     const templateType = ["d1", "d7", "d30"].includes(body.template_type)
@@ -201,13 +272,21 @@ export default async function handler(req, res) {
     const partnerName = String(body.partner_name || "파트너").trim() || "파트너";
     const preferredTime = String(body.preferred_time || "20:00").trim();
     const latestScore = Number(body.latest_score) || 168;
+    const selectedTopic =
+      String(body.topic || DEFAULT_D1_TOPIC).trim() || DEFAULT_D1_TOPIC;
+    const selectedQuestion =
+      String(body.question || DEFAULT_D1_QUESTION)
+        .trim()
+        .replace(/^["']|["']$/g, "") || DEFAULT_D1_QUESTION;
+    const isCustomQuestion = selectedQuestion !== DEFAULT_D1_QUESTION;
 
     if (!/^01[016789]\d{7,8}$/.test(cleanPhone)) {
       return res.status(400).json({
         success: false,
         dispatched: false,
         mode: "invalid_phone",
-        message: "올바른 휴대전화 번호(010으로 시작하는 10~11자리)를 입력해주세요.",
+        message:
+          "올바른 휴대전화 번호(010으로 시작하는 10~11자리)를 입력해주세요.",
       });
     }
 
@@ -229,10 +308,25 @@ export default async function handler(req, res) {
       ];
       const scheduledResults = [];
       let liveScheduledCount = 0;
+      let usedD1FallbackForCustomQuestion = false;
 
       for (const item of schedulePlan) {
-        const tmplId = cfg.templates[item.key];
-        const tmplCheck = await fetchTemplateStatus(cfg, tmplId);
+        let tmplKey = item.key;
+        let tmplId = cfg.templates[item.key];
+        let tmplCheck;
+
+        if (item.key === "d1") {
+          const d1Resolved = await resolveD1TemplateToUse(cfg);
+          tmplKey = d1Resolved.templateKey;
+          tmplId = d1Resolved.templateId;
+          tmplCheck = d1Resolved.check;
+          if (d1Resolved.usedStaticFallback && isCustomQuestion) {
+            usedD1FallbackForCustomQuestion = true;
+          }
+        } else {
+          tmplCheck = await fetchTemplateStatus(cfg, tmplId);
+        }
+
         const tmplStatus = tmplCheck.data?.status || "UNKNOWN";
         const scheduledDate = computeKstScheduleIso(item.days, preferredTime);
 
@@ -240,7 +334,13 @@ export default async function handler(req, res) {
           const sendRes = await dispatchAlimtalk(cfg, {
             to: cleanPhone,
             templateId: tmplId,
-            variables: buildVariables(item.key, partnerName, latestScore),
+            variables: buildVariables(
+              tmplKey,
+              partnerName,
+              latestScore,
+              selectedTopic,
+              selectedQuestion
+            ),
             scheduledDate,
           });
           const failedList = sendRes.data?.failedMessageList || [];
@@ -276,6 +376,8 @@ export default async function handler(req, res) {
         partnerName,
         preferredTime,
         latestScore,
+        topic: selectedTopic,
+        question: selectedQuestion,
         liveScheduledCount,
         scheduledResults,
         createdAt: new Date().toISOString(),
@@ -287,8 +389,11 @@ export default async function handler(req, res) {
           dispatched: true,
           mode: "live",
           scheduled_count: liveScheduledCount,
+          used_static_d1_fallback: usedD1FallbackForCustomQuestion,
           results: scheduledResults,
-          message: `솔라피 카카오 알림톡 데일리 루틴 ${liveScheduledCount}건(D+1, D+7, D+30)이 실제 예약 등록되었습니다!`,
+          message: usedD1FallbackForCustomQuestion
+            ? `알림톡 ${liveScheduledCount}건이 예약되었습니다! (맞춤 질문 변수 템플릿은 현재 카카오 검수 중이어서 승인 완료 전까지 기본 질문으로 발송되며, 승인 즉시 선택한 질문 그대로 발송됩니다.)`
+            : `솔라피 카카오 알림톡 데일리 루틴 ${liveScheduledCount}건(D+1, D+7, D+30)이 실제 예약 등록되었습니다!`,
         });
       }
 
@@ -304,8 +409,22 @@ export default async function handler(req, res) {
     }
 
     // Default: action === "send_test"
-    const templateId = cfg.templates[templateType] || cfg.templates.d1;
-    const tmplCheck = await fetchTemplateStatus(cfg, templateId);
+    let tmplKey = templateType;
+    let templateId = cfg.templates[templateType] || cfg.templates.d1;
+    let tmplCheck;
+    let usedD1FallbackForCustomQuestion = false;
+
+    if (templateType === "d1") {
+      const d1Resolved = await resolveD1TemplateToUse(cfg);
+      tmplKey = d1Resolved.templateKey;
+      templateId = d1Resolved.templateId;
+      tmplCheck = d1Resolved.check;
+      if (d1Resolved.usedStaticFallback && isCustomQuestion) {
+        usedD1FallbackForCustomQuestion = true;
+      }
+    } else {
+      tmplCheck = await fetchTemplateStatus(cfg, templateId);
+    }
 
     if (!tmplCheck.ok) {
       return res.status(200).json({
@@ -340,7 +459,13 @@ export default async function handler(req, res) {
     const sendRes = await dispatchAlimtalk(cfg, {
       to: cleanPhone,
       templateId,
-      variables: buildVariables(templateType, partnerName, latestScore),
+      variables: buildVariables(
+        tmplKey,
+        partnerName,
+        latestScore,
+        selectedTopic,
+        selectedQuestion
+      ),
     });
 
     const failedList = sendRes.data?.failedMessageList || [];
@@ -361,8 +486,11 @@ export default async function handler(req, res) {
       success: true,
       dispatched: true,
       mode: "live",
+      used_static_d1_fallback: usedD1FallbackForCustomQuestion,
       group_id: sendRes.data?.groupInfo?.groupId || null,
-      message: `${cleanPhone} 번호로 실제 카카오 알림톡을 발송했습니다! 카카오톡을 확인해주세요.`,
+      message: usedD1FallbackForCustomQuestion
+        ? `${cleanPhone} 번호로 알림톡을 발송했습니다! (맞춤 질문 변수 템플릿은 현재 카카오 검수 중이어서 승인 완료 전까지 기본 질문으로 도착하며, 승인 즉시 선택 질문으로 자동 전환됩니다.)`
+        : `${cleanPhone} 번호로 실제 카카오 알림톡을 발송했습니다! 카카오톡을 확인해주세요.`,
     });
   } catch (err) {
     return res.status(500).json({
