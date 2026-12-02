@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>HeartSync (하트싱크) - AI 커플 관계 진단 · 부부 소통 코칭 플랫폼</title>
+    <link>https://www.heartsync.kr/</link>
+    <description>존 가트맨 박사 심리학 이론 및 성인 애착이론 기반 50문항 커플·부부 관계 정밀 진단 및 24시간 AI 코칭 플랫폼</description>
+    <language>ko</language>
+    <atom:link href="https://www.heartsync.kr/rss.xml" rel="self" type="application/rss+xml" />
+    <pubDate>Wed, 02 Dec 2026 10:00:00 +0900</pubDate>
+    <lastBuildDate>Wed, 02 Dec 2026 19:55:00 +0900</lastBuildDate>
+
+    <item>
+      <title>HeartSync 50문항 커플·부부 관계 정밀 진단 무료 시작하기</title>
+      <link>https://www.heartsync.kr/diagnosis</link>
+      <guid>https://www.heartsync.kr/diagnosis</guid>
+      <description>갈등 관리·정서적 친밀감·신뢰 애착·가치관·신체적 만족도 5대 핵심 관계 영역을 5분 만에 정밀 진단하고 우리 커플 관계 신호등을 확인하세요.</description>
+      <pubDate>Wed, 02 Dec 2026 10:00:00 +0900</pubDate>
+    </item>
+
+    <item>
+      <title>사랑하는데 왜 사소한 말투로 매번 싸울까? 30초 미니 관계 판독기</title>
+      <link>https://www.heartsync.kr/promo</link>
+      <guid>https://www.heartsync.kr/promo</guid>
+      <description>2030 연인·예비부부부터 3040 부부·권태기까지! 불안-회피 애착 역동 분석과 오늘 저녁 바로 써먹는 나-전달법 대화 대본을 무료로 체험해보세요.</description>
+      <pubDate>Wed, 02 Dec 2026 11:00:00 +0900</pubDate>
+    </item>
+
+    <item>
+      <title>2인 커플 듀얼 매칭 모바일 선물권 및 요금제 안내</title>
+      <link>https://www.heartsync.kr/pricing</link>
+      <guid>https://www.heartsync.kr/pricing</guid>
+      <description>카톡으로 보내는 2인 커플 진단 선물 티켓으로 두 사람의 속마음 싱크로율과 5대 영역 시선 차이 비교 리포트를 완성해보세요.</description>
+      <pubDate>Wed, 02 Dec 2026 12:00:00 +0900</pubDate>
+    </item>
+
+    <item>
+      <title>HeartSync 초보자 모바일 완벽 사용 설명서</title>
+      <link>https://www.heartsync.kr/user-guide.html</link>
+      <guid>https://www.heartsync.kr/user-guide.html</guid>
+      <description>3초 간편 로그인부터 50문항 진단, 2인 선물 티켓 활용법, 24시간 AI 챗봇 코치 및 퇴근길 카카오 알림톡 예약 방법까지 한눈에 확인하세요.</description>
+      <pubDate>Wed, 02 Dec 2026 15:00:00 +0900</pubDate>
+    </item>
+
+    <item>
+      <title>HeartSync AI 커플 관계 코칭 서비스 상세 소개</title>
+      <link>https://www.heartsync.kr/service-detail</link>
+      <guid>https://www.heartsync.kr/service-detail</guid>
+      <description>오프라인 상담 대비 90% 비용 절감, 개인 대화 원문 100% 비수집 비밀 보장 원칙으로 운영되는 과학적 관계 코칭 솔루션을 소개합니다.</description>
+      <pubDate>Wed, 02 Dec 2026 09:00:00 +0900</pubDate>
+    </item>
+  </channel>
+</rss>
