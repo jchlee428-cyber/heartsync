@@ -2,6 +2,7 @@ import { ArrowLeft, Building2, MapPin, Phone, Mail, FileText, Shield, Heart, Use
 import { useNavigate } from "react-router-dom";
 import BottomNav from "@/components/BottomNav";
 import Footer from "@/components/Footer";
+import { goBackOrHome } from "@/lib/navigation";
 
 const companyInfo = {
   name: "주식회사 레드뱅크",
@@ -47,12 +48,12 @@ export default function AboutPage() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-white via-pink-50/30 to-white">
       {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-lg border-b border-pink-100" role="banner">
+      <header className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-lg border-b border-pink-100 hs-safe-top" role="banner">
         <div className="max-w-lg mx-auto flex items-center justify-between px-4 h-14 sm:h-16">
           <button
-            onClick={() => navigate("/")}
+            onClick={() => goBackOrHome(navigate)}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-pink-50 active:bg-pink-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500 focus-visible:ring-offset-2"
-            aria-label="홈으로 돌아가기"
+            aria-label="이전 페이지로 돌아가기"
           >
             <ArrowLeft className="w-5 h-5 text-gray-700" aria-hidden="true" />
           </button>

@@ -4,6 +4,7 @@ import { ArrowLeft, Send, Bot, User, Trash2, Sparkles, BarChart3, ChevronDown, P
 import { createClient } from "@metagptx/web-sdk";
 import { toast } from "sonner";
 import { analyzeDiagnosisAnswers } from "@/lib/diagnosisAnalysis";
+import { goBackOrHome } from "@/lib/navigation";
 import {
   generateContextualCounselingReply,
   classifyQuestionIntent,
@@ -1218,10 +1219,15 @@ export default function ChatbotPage() {
   return (
     <div className="min-h-screen bg-background flex flex-col">
       {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-card/80 backdrop-blur-lg border-b border-border">
+      <header className="fixed top-0 left-0 right-0 z-50 bg-card/80 backdrop-blur-lg border-b border-border hs-safe-top">
         <div className="max-w-lg mx-auto flex items-center justify-between px-5 h-14">
           <div className="flex items-center gap-1">
-            <button onClick={() => navigate("/")} className="p-2 rounded-full hover:bg-secondary transition-colors">
+            <button
+              onClick={() => goBackOrHome(navigate)}
+              className="p-2 rounded-full hover:bg-secondary transition-colors"
+              aria-label="이전 페이지로 돌아가기"
+              title="뒤로가기"
+            >
               <ArrowLeft className="w-5 h-5 text-foreground" />
             </button>
             {isLoggedIn && (

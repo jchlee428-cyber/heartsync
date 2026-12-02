@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Heart, BarChart3, TrendingUp, TrendingDown, Minus, CheckCircle2, Shield, AlertTriangle, Calendar, ChevronDown, ArrowRight, Sparkles } from "lucide-react";
 import { createClient } from "@metagptx/web-sdk";
 import { toast } from "sonner";
+import { goBackOrHome } from "@/lib/navigation";
 
 const client = createClient();
 
@@ -170,9 +171,9 @@ export default function ComparePage() {
   if (diagnoses.length < 2) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-white via-pink-50/30 to-white">
-        <header className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-lg border-b border-pink-100">
+        <header className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-lg border-b border-pink-100 hs-safe-top">
           <div className="max-w-lg mx-auto flex items-center justify-between px-5 h-14">
-            <button onClick={() => navigate("/my")} className="p-2 rounded-full hover:bg-pink-50 transition-colors">
+            <button onClick={() => goBackOrHome(navigate, "/my")} className="p-2 rounded-full hover:bg-pink-50 transition-colors" aria-label="이전 페이지로 돌아가기">
               <ArrowLeft className="w-5 h-5 text-gray-700" />
             </button>
             <span className="text-base font-bold text-gray-900">리포트 비교</span>
@@ -200,9 +201,9 @@ export default function ComparePage() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-white via-pink-50/30 to-white">
       {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-lg border-b border-pink-100">
+      <header className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-lg border-b border-pink-100 hs-safe-top">
         <div className="max-w-lg mx-auto flex items-center justify-between px-5 h-14">
-          <button onClick={() => navigate("/my")} className="p-2 rounded-full hover:bg-pink-50 transition-colors">
+          <button onClick={() => goBackOrHome(navigate, "/my")} className="p-2 rounded-full hover:bg-pink-50 transition-colors" aria-label="이전 페이지로 돌아가기">
             <ArrowLeft className="w-5 h-5 text-gray-700" />
           </button>
           <span className="text-base font-bold text-gray-900">리포트 비교</span>

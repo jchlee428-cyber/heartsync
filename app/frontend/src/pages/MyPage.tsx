@@ -7,6 +7,7 @@ import LoginModal from "@/components/LoginModal";
 import RelationshipTrendTracker from "@/components/RelationshipTrendTracker";
 import DailyRoutineCard from "@/components/DailyRoutineCard";
 import Footer from "@/components/Footer";
+import { goBackOrHome } from "@/lib/navigation";
 import {
   syncUserDataWithCloud,
   deleteSyncedDiagnosis,
@@ -726,9 +727,14 @@ export default function MyPage() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-card/80 backdrop-blur-lg border-b border-border">
+      <header className="fixed top-0 left-0 right-0 z-50 bg-card/80 backdrop-blur-lg border-b border-border hs-safe-top">
         <div className="max-w-lg mx-auto flex items-center justify-between px-5 h-14">
-          <button onClick={() => navigate("/")} className="p-2 rounded-full hover:bg-secondary transition-colors">
+          <button
+            onClick={() => goBackOrHome(navigate)}
+            className="p-2 rounded-full hover:bg-secondary transition-colors"
+            aria-label="이전 페이지로 돌아가기"
+            title="뒤로가기"
+          >
             <ArrowLeft className="w-5 h-5 text-foreground" />
           </button>
           <span className="text-base font-bold text-foreground">마이페이지</span>

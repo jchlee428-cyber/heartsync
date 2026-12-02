@@ -5,6 +5,7 @@ import {
   Sparkles,
   ShieldCheck,
   CheckCircle2,
+  ArrowLeft,
   ArrowRight,
   MessageCircle,
   Share2,
@@ -25,6 +26,7 @@ import { toast } from "sonner";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import BottomNav from "@/components/BottomNav";
+import { goBackOrHome } from "@/lib/navigation";
 import {
   getTotalDiagnosisCount,
   syncServerDiagnosisCount,
@@ -273,6 +275,17 @@ export default function PromoPage() {
 
       {/* ── SECTION 1: HERO & TARGET PERSONA TABS ── */}
       <section className="pt-20 pb-12 px-4 sm:px-6 max-w-4xl mx-auto text-center">
+        <div className="text-left max-w-lg mx-auto mb-3">
+          <button
+            type="button"
+            onClick={() => goBackOrHome(navigate)}
+            className="inline-flex items-center gap-1.5 text-gray-600 text-xs font-semibold px-3 py-1.5 rounded-xl bg-white/90 shadow-xs border border-pink-100 hover:bg-pink-50 hover:text-pink-700 transition-all active:scale-95"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            이전으로
+          </button>
+        </div>
+
         {/* Persona Selector Tabs */}
         <div className="inline-flex flex-wrap items-center justify-center gap-1.5 p-1.5 bg-white/90 backdrop-blur-md rounded-2xl border border-pink-100 shadow-sm mb-6">
           {(Object.keys(PERSONA_CONTENT) as TargetPersonaKey[]).map((key) => {

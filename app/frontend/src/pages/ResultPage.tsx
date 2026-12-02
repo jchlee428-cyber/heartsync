@@ -13,6 +13,7 @@ import Footer from "@/components/Footer";
 import { analyzeDiagnosisAnswers } from "@/lib/diagnosisAnalysis";
 import { syncUserDataWithCloud, fetchRemoteDiagnosisById } from "@/lib/userSync";
 import { shareViaKakaoTalk } from "@/lib/kakaoShare";
+import { goBackOrHome } from "@/lib/navigation";
 
 const client = createClient();
 
@@ -1235,9 +1236,14 @@ ${topWeakLines}
   return (
     <div className="min-h-screen bg-gradient-to-b from-white via-pink-50/30 to-white">
       {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-lg border-b border-pink-100">
+      <header className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-lg border-b border-pink-100 hs-safe-top">
         <div className="max-w-lg mx-auto flex items-center justify-between px-4 h-14">
-          <button onClick={() => navigate("/")} className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-pink-50 active:bg-pink-100 transition-colors">
+          <button
+            onClick={() => goBackOrHome(navigate)}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-pink-50 active:bg-pink-100 transition-colors"
+            aria-label="이전 페이지로 돌아가기"
+            title="뒤로가기"
+          >
             <ArrowLeft className="w-5 h-5 text-gray-700" />
           </button>
           <span className="text-base font-bold text-gray-900">분석 리포트</span>

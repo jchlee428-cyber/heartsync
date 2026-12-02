@@ -4,6 +4,7 @@ import { Heart, ArrowLeft, Loader2, ShieldCheck, CheckCircle2 } from "lucide-rea
 import { toast } from "sonner";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
+import { goBackOrHome } from "@/lib/navigation";
 import {
   clearLocalDiagnosisCache,
   getDeterministicUserIdentity,
@@ -164,7 +165,7 @@ export default function LoginPage() {
 
       <main className="max-w-md w-full mx-auto px-5 pt-20 pb-28">
         <button
-          onClick={() => navigate(-1)}
+          onClick={() => goBackOrHome(navigate)}
           className="inline-flex items-center gap-2 text-gray-500 text-sm font-medium mb-6 px-3 py-2 rounded-xl bg-white shadow-sm border border-gray-100 hover:bg-gray-50 transition-all"
         >
           <ArrowLeft className="w-4 h-4" />

@@ -4,6 +4,7 @@ import { ArrowLeft, Shield } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import Footer from "@/components/Footer";
+import { goBackOrHome } from "@/lib/navigation";
 
 export default function PrivacyPage() {
   const navigate = useNavigate();
@@ -17,7 +18,7 @@ export default function PrivacyPage() {
       <Header />
       <div className="max-w-lg mx-auto px-5 pt-20 pb-28">
         <button
-          onClick={() => navigate(-1)}
+          onClick={() => goBackOrHome(navigate)}
           className="inline-flex items-center gap-2 text-gray-600 text-[14.5px] font-medium mb-6 px-3.5 py-2 rounded-lg bg-white shadow-sm border border-gray-200 hover:bg-gray-50 hover:text-gray-800 transition-all active:scale-95"
         >
           <ArrowLeft className="w-4 h-4" />
