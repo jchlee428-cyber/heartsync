@@ -5,6 +5,7 @@ import { createClient } from "@metagptx/web-sdk";
 import LoginModal from "./LoginModal";
 import { toast } from "sonner";
 import {
+  applyCustomProfileName,
   clearUserSessionOnLogout,
   isLegacySharedIdentity,
   purgeLegacySharedSessionIfNeeded,
@@ -34,8 +35,9 @@ export default function Header() {
       try {
         const res = await client.auth.me();
         if (res?.data && !isLegacySharedIdentity(res.data.email) && !isLegacySharedIdentity(res.data.id)) {
-          setUser(res.data);
-          localStorage.setItem("user", JSON.stringify(res.data));
+          const mergedUser = applyCustomProfileName(res.data);
+          setUser(mergedUser);
+          localStorage.setItem("user", JSON.stringify(mergedUser));
           setLoading(false);
           return;
         } else if (res?.data && (isLegacySharedIdentity(res.data.email) || isLegacySharedIdentity(res.data.id))) {
@@ -51,7 +53,7 @@ export default function Header() {
       const cached = localStorage.getItem("user");
       if (cached && token && !isLoggedOut) {
         try {
-          setUser(JSON.parse(cached));
+          setUser(applyCustomProfileName(JSON.parse(cached)));
         } catch {
           setUser({ name: "회원", role: "user" });
         }

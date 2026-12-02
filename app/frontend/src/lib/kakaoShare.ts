@@ -13,7 +13,7 @@ declare global {
 }
 
 const DEFAULT_SHARE_IMAGE =
-  "https://www.heartsync.kr/icons/icon-512x512.png";
+  "https://www.heartsync.kr/og-image.png";
 const DEFAULT_KAKAO_JS_KEY = "fc4dbfdec9c4cc8cc4bc5e305d19d514";
 const KAKAO_SDK_URL = "https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js";
 

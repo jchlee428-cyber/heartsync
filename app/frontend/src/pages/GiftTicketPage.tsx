@@ -24,6 +24,7 @@ import Footer from "@/components/Footer";
 import BottomNav from "@/components/BottomNav";
 import { getCurrentUserKey, syncUserDataWithCloud } from "@/lib/userSync";
 import { shareViaKakaoTalk } from "@/lib/kakaoShare";
+import { buildCoupleCrossSummary } from "@/lib/coupleCrossAnalysis";
 
 interface GiftTicketData {
   ticketId: string;
@@ -42,6 +43,7 @@ interface GiftTicketData {
     id: string;
     userKey?: string;
     authorName?: string;
+    scores?: Record<string, number> | string;
     total_score: number;
     created_at?: string;
   }>;
@@ -428,14 +430,60 @@ export default function GiftTicketPage() {
                   </p>
                   <p className="text-[11px] text-purple-700 mt-0.5">
                     {completedCount >= 2
-                      ? "두 분 모두 진단 완료! 결과 화면에서 커플 비교표가 열립니다."
+                      ? "두 분 모두 진단 완료! 아래 AI 커플 교차 해석이 완성되었습니다."
                       : completedCount === 1
-                      ? "1명 진단 완료! 나머지 한 분만 완료하면 커플 비교표가 완성됩니다."
+                      ? "1명 진단 완료! 나머지 한 분만 완료하면 AI 커플 교차 해석이 완성됩니다."
                       : "두 분 모두 아래 버튼을 눌러 각자 50문항 진단을 시작하세요."}
                   </p>
                 </div>
               </div>
             </div>
+
+            {completedCount >= 2 && ticket.diagnoses && ticket.diagnoses.length >= 2 && (() => {
+              const firstD = ticket.diagnoses[0];
+              const secondD = ticket.diagnoses[1];
+              const cross = buildCoupleCrossSummary(
+                firstD.scores,
+                firstD.total_score,
+                secondD.scores,
+                secondD.total_score,
+                firstD.authorName || ticket.senderName || "파트너 A",
+                secondD.authorName || ticket.recipientName || "파트너 B"
+              );
+              return (
+                <div className="bg-gradient-to-br from-purple-50 via-pink-50/70 to-rose-50 rounded-2xl p-4 border border-purple-200 space-y-3 text-left">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black text-purple-700 bg-white px-2.5 py-0.5 rounded-full border border-purple-200">
+                      🤖 AI 커플 시선 교차 해석 · 싱크로율 {cross.synchroRate}%
+                    </span>
+                    <span className="text-[11px] font-extrabold text-gray-700">
+                      {firstD.total_score}점 vs {secondD.total_score}점
+                    </span>
+                  </div>
+                  <p className="text-xs font-extrabold text-gray-900 leading-snug">
+                    {cross.headline}
+                  </p>
+                  <ul className="space-y-1.5 text-[11px] text-gray-700 leading-relaxed">
+                    {cross.threeLineGuide.map((line, i) => (
+                      <li key={i} className="flex items-start gap-1.5">
+                        <span className="font-black text-pink-600 flex-shrink-0">
+                          {i + 1}.
+                        </span>
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="bg-white/90 rounded-xl p-3 border border-pink-100">
+                    <p className="text-[10px] font-extrabold text-pink-600 mb-1">
+                      💬 오늘 저녁 바로 건네는 맞춤 대화 한마디
+                    </p>
+                    <p className="text-xs font-bold text-gray-800 italic">
+                      "{cross.dinnerScript}"
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Ticket Info Details */}
             <div className="bg-gray-50/80 rounded-2xl p-4 space-y-2.5 text-xs text-gray-600 border border-gray-100">

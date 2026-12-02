@@ -940,6 +940,7 @@ export default async function handler(req, res) {
       diagnoses: bucket.diagnoses || [],
       orders: bucket.orders || [],
       activePlan: bucket.activePlan,
+      profileName: bucket.profileName || null,
       claimedGiftTicketId: bucket.claimedGiftTicketId || null,
       deletedDiagnosisIds: bucket.deletedDiagnosisIds || [],
       restoredDiagnosisIds,
@@ -948,10 +949,30 @@ export default async function handler(req, res) {
     });
   }
 
-  if (req.method === "POST") {
+      if (req.method === "POST") {
     try {
       const body =
         typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
+
+      // Update user's custom display nickname across devices
+      if (body.action === "update_profile_name" && body.userKey) {
+        const uKey = normalizeUserKey(body.userKey);
+        if (isLegacySharedKey(uKey)) {
+          return res.status(400).json({ error: "개별 계정으로 로그인 후 변경할 수 있습니다." });
+        }
+        const trimmedName = String(body.profileName || "").trim().slice(0, 24);
+        if (!trimmedName) {
+          return res.status(400).json({ error: "표시할 이름 또는 애칭을 입력해주세요." });
+        }
+        const bucket = ensureUserBucket(uKey);
+        bucket.profileName = trimmedName;
+        bucket.updatedAt = new Date().toISOString();
+        saveStore();
+        return res.status(200).json({
+          success: true,
+          profileName: bucket.profileName,
+        });
+      }
 
       // Explicit Owner Backup Recovery via verified buyer phone (`01022526825`)
       if (body.action === "claim_owner_backup" && body.userKey) {
@@ -1035,6 +1056,7 @@ export default async function handler(req, res) {
         bucket.deletedDiagnosisIds = Array.from(purgedIds).slice(-300);
         bucket.claimedGiftTicketId = null;
         bucket.activePlan = null;
+        bucket.profileName = null;
         bucket.withdrawnAt = new Date().toISOString();
         bucket.updatedAt = new Date().toISOString();
         saveStore();
@@ -1170,6 +1192,10 @@ export default async function handler(req, res) {
         body.buyerPhone || ""
       );
       const bucket = ensureUserBucket(userKey);
+      if (body.profileName) {
+        const cleanPName = String(body.profileName).trim().slice(0, 24);
+        if (cleanPName) bucket.profileName = cleanPName;
+      }
 
       if (body.claimedGiftTicketId) {
         bucket.claimedGiftTicketId = String(body.claimedGiftTicketId)
@@ -1254,6 +1280,7 @@ export default async function handler(req, res) {
         diagnoses: bucket.diagnoses,
         orders: bucket.orders,
         activePlan: bucket.activePlan,
+        profileName: bucket.profileName || null,
         claimedGiftTicketId: bucket.claimedGiftTicketId || null,
         deletedDiagnosisIds: bucket.deletedDiagnosisIds,
         restoredDiagnosisIds,

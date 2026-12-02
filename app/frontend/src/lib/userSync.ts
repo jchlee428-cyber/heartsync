@@ -2,7 +2,73 @@ const DELETED_DIAG_IDS_KEY = "heartsync_deleted_diagnosis_ids";
 const DEVICE_UID_KEY = "heartsync_device_uid";
 const LAST_PROVIDER_KEY = "heartsync_last_login_provider";
 const LAST_LOGIN_HINT_KEY = "heartsync_last_login_hint";
+const CUSTOM_PROFILE_NAME_KEY = "heartsync_profile_name";
+const CUSTOM_PROFILE_OWNER_KEY = "heartsync_profile_name_owner";
 const KAKAO_REST_CLIENT_ID = "1e8f2942e455a8d4a2fa44b3ff6102c6";
+
+export function applyCustomProfileName(userObj: any): any {
+  if (!userObj || typeof window === "undefined") return userObj;
+  try {
+    const userKey = String(userObj.email || userObj.id || "")
+      .trim()
+      .toLowerCase();
+    const savedOwner = String(
+      localStorage.getItem(CUSTOM_PROFILE_OWNER_KEY) || ""
+    )
+      .trim()
+      .toLowerCase();
+    const savedName = String(
+      localStorage.getItem(CUSTOM_PROFILE_NAME_KEY) || ""
+    ).trim();
+    if (userKey && savedName && savedOwner === userKey) {
+      return { ...userObj, name: savedName };
+    }
+  } catch {
+    // ignore
+  }
+  return userObj;
+}
+
+export async function updateUserProfileName(
+  newName: string
+): Promise<{ ok: boolean; name?: string; message?: string }> {
+  const trimmed = String(newName || "").trim().slice(0, 24);
+  if (!trimmed) {
+    return { ok: false, message: "표시할 이름 또는 애칭을 입력해주세요." };
+  }
+  const userKey = getCurrentUserKey();
+  if (!userKey) {
+    return { ok: false, message: "로그인 후 변경할 수 있습니다." };
+  }
+
+  try {
+    localStorage.setItem(CUSTOM_PROFILE_NAME_KEY, trimmed);
+    localStorage.setItem(CUSTOM_PROFILE_OWNER_KEY, userKey);
+    const rawUser = localStorage.getItem("user");
+    if (rawUser) {
+      const parsed = JSON.parse(rawUser);
+      localStorage.setItem(
+        "user",
+        JSON.stringify({ ...parsed, name: trimmed })
+      );
+    }
+
+    await fetch("/api/user-sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "update_profile_name",
+        userKey,
+        profileName: trimmed,
+      }),
+    }).catch(() => {});
+
+    window.dispatchEvent(new Event("heartsync-auth-changed"));
+    return { ok: true, name: trimmed };
+  } catch {
+    return { ok: false, message: "애칭 저장 중 오류가 발생했습니다." };
+  }
+}
 
 export type SocialLoginProvider = "kakao" | "naver" | "google";
 
@@ -391,12 +457,24 @@ export async function syncUserDataWithCloud(
   let userId = "";
   let userName = "";
   let buyerPhone = "";
+  let customProfileName: string | undefined = undefined;
   if (typeof window !== "undefined") {
     try {
       const parsedUser = JSON.parse(localStorage.getItem("user") || "{}");
       if (parsedUser?.id) userId = String(parsedUser.id);
       if (parsedUser?.name) userName = String(parsedUser.name);
       buyerPhone = String(localStorage.getItem("heartsync_alimtalk_phone") || "");
+      const pOwner = String(
+        localStorage.getItem(CUSTOM_PROFILE_OWNER_KEY) || ""
+      )
+        .trim()
+        .toLowerCase();
+      const pName = String(
+        localStorage.getItem(CUSTOM_PROFILE_NAME_KEY) || ""
+      ).trim();
+      if (pName && pOwner === normalizedKey) {
+        customProfileName = pName;
+      }
     } catch {
       // ignore
     }
@@ -415,6 +493,7 @@ export async function syncUserDataWithCloud(
         userKey: normalizedKey,
         userId,
         userName,
+        profileName: customProfileName,
         buyerPhone,
         diagnoses: localDiagnosesForUser,
         orders: localOrdersForUser,
@@ -458,6 +537,20 @@ export async function syncUserDataWithCloud(
 
     // Persist synced data back into localStorage so PC and Mobile match 100%
     try {
+      if (data.profileName && String(data.profileName).trim()) {
+        const syncedPName = String(data.profileName).trim();
+        localStorage.setItem(CUSTOM_PROFILE_NAME_KEY, syncedPName);
+        localStorage.setItem(CUSTOM_PROFILE_OWNER_KEY, normalizedKey);
+        const rawUser = localStorage.getItem("user");
+        if (rawUser) {
+          const parsedU = JSON.parse(rawUser);
+          localStorage.setItem(
+            "user",
+            JSON.stringify({ ...parsedU, name: syncedPName })
+          );
+        }
+      }
+
       localStorage.setItem("heartsync_orders_owner", normalizedKey);
       localStorage.setItem("heartsync_diagnoses_owner", normalizedKey);
       localStorage.setItem(
@@ -599,6 +692,8 @@ export async function clearUserSessionOnLogout(): Promise<void> {
   localStorage.removeItem("heartsync_active_test_plan");
   localStorage.removeItem("heartsync_test_paid");
   localStorage.removeItem("heartsync_claimed_gift_ticket");
+  localStorage.removeItem(CUSTOM_PROFILE_NAME_KEY);
+  localStorage.removeItem(CUSTOM_PROFILE_OWNER_KEY);
   localStorage.setItem("isLougOutManual", "true");
   window.dispatchEvent(new Event("heartsync-auth-changed"));
 }
@@ -646,6 +741,8 @@ export async function deleteUserAccountPermanently(): Promise<void> {
   localStorage.removeItem("heartsync_alimtalk_subscribed");
   localStorage.removeItem(LAST_PROVIDER_KEY);
   localStorage.removeItem(LAST_LOGIN_HINT_KEY);
+  localStorage.removeItem(CUSTOM_PROFILE_NAME_KEY);
+  localStorage.removeItem(CUSTOM_PROFILE_OWNER_KEY);
   localStorage.setItem("isLougOutManual", "true");
   window.dispatchEvent(new Event("heartsync-auth-changed"));
 }

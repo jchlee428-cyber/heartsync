@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Heart, LogOut, FileText, Calendar, ChevronRight, User, RefreshCw, CheckCircle, XCircle, Clock, Wifi, WifiOff, Trash2, BarChart3, TrendingUp, Activity, Sparkles, GitCompareArrows, MessageCircle, Bot, Star, CreditCard, Receipt, Crown, ShieldCheck, Bell, BellRing, CheckCheck, Eye, AlertTriangle, Gift } from "lucide-react";
+import { ArrowLeft, Heart, LogOut, FileText, Calendar, ChevronRight, User, RefreshCw, CheckCircle, XCircle, Clock, Wifi, WifiOff, Trash2, BarChart3, TrendingUp, Activity, Sparkles, GitCompareArrows, MessageCircle, Bot, Star, CreditCard, Receipt, Crown, ShieldCheck, Bell, BellRing, CheckCheck, Eye, AlertTriangle, Gift, Pencil } from "lucide-react";
 import { createClient } from "@metagptx/web-sdk";
 import { toast } from "sonner";
 import LoginModal from "@/components/LoginModal";
@@ -9,6 +9,7 @@ import DailyRoutineCard from "@/components/DailyRoutineCard";
 import Footer from "@/components/Footer";
 import { goBackOrHome } from "@/lib/navigation";
 import {
+  applyCustomProfileName,
   syncUserDataWithCloud,
   deleteSyncedDiagnosis,
   getDeletedDiagnosisIds,
@@ -18,6 +19,7 @@ import {
   isLegacySharedIdentity,
   purgeLegacySharedSessionIfNeeded,
   claimOwnerBackupByPhone,
+  updateUserProfileName,
 } from "@/lib/userSync";
 
 const client = createClient();
@@ -144,6 +146,9 @@ export default function MyPage() {
   const [showRestoreBox, setShowRestoreBox] = useState(false);
   const [restorePhone, setRestorePhone] = useState("");
   const [isRestoring, setIsRestoring] = useState(false);
+  const [isEditingNickname, setIsEditingNickname] = useState(false);
+  const [nicknameDraft, setNicknameDraft] = useState("");
+  const [isSavingNickname, setIsSavingNickname] = useState(false);
 
   const draftAnswersRaw = typeof window !== "undefined" ? localStorage.getItem("heartsync_draft_answers") : null;
   let draftCount = 0;
@@ -229,8 +234,11 @@ export default function MyPage() {
       }
 
       if (currentUser && !isLoggedOut) {
-        setUser(currentUser);
-        await syncUserDataWithCloud(currentUser.email || currentUser.id);
+        const initialUser = applyCustomProfileName(currentUser);
+        setUser(initialUser);
+        localStorage.setItem("user", JSON.stringify(initialUser));
+        await syncUserDataWithCloud(initialUser.email || initialUser.id);
+        setUser(applyCustomProfileName(initialUser));
         await Promise.all([
           loadDiagnoses(true),
           loadSyncLogs(),
@@ -750,20 +758,79 @@ export default function MyPage() {
               <div className="w-14 h-14 rounded-full bg-primary flex items-center justify-center">
                 <User className="w-7 h-7 text-primary-foreground" />
               </div>
-              <div className="flex-1">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <p className="text-base font-bold text-foreground">회원</p>
-                  {activePlan && activePlan.is_active && activePlan.plan_type !== "free" ? (
-                    <span className="text-[10px] font-bold text-pink-600 bg-pink-50 border border-pink-200 px-2 py-0.5 rounded-full flex items-center gap-0.5">
-                      <Crown className="w-3 h-3 text-pink-500" />
-                      VIP 결제 회원
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-medium text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
-                      무료 체험 회원
-                    </span>
-                  )}
-                </div>
+              <div className="flex-1 min-w-0">
+                {isEditingNickname ? (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setIsSavingNickname(true);
+                      const res = await updateUserProfileName(nicknameDraft);
+                      setIsSavingNickname(false);
+                      if (res.ok && res.name) {
+                        setUser((prev: any) =>
+                          prev ? { ...prev, name: res.name } : prev
+                        );
+                        setIsEditingNickname(false);
+                        toast.success(`내 애칭이 '${res.name}'(으)로 변경되었습니다!`);
+                      } else {
+                        toast.warning(res.message || "애칭을 확인해주세요.");
+                      }
+                    }}
+                    className="flex items-center gap-1.5 mb-1"
+                  >
+                    <input
+                      type="text"
+                      maxLength={20}
+                      value={nicknameDraft}
+                      onChange={(e) => setNicknameDraft(e.target.value)}
+                      placeholder="표시할 이름·애칭"
+                      className="w-32 sm:w-40 text-xs px-2.5 py-1.5 rounded-lg border border-pink-300 bg-white focus:outline-none focus:ring-2 focus:ring-pink-400 font-bold"
+                      autoFocus
+                    />
+                    <button
+                      type="submit"
+                      disabled={isSavingNickname}
+                      className="px-2.5 py-1.5 rounded-lg bg-pink-500 hover:bg-pink-600 text-white text-[11px] font-bold whitespace-nowrap"
+                    >
+                      저장
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingNickname(false)}
+                      className="px-2 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600 text-[11px] font-semibold whitespace-nowrap"
+                    >
+                      취소
+                    </button>
+                  </form>
+                ) : (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <p className="text-base font-bold text-foreground truncate max-w-[140px]">
+                      {user.name || "회원"}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNicknameDraft(user.name || "");
+                        setIsEditingNickname(true);
+                      }}
+                      className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-gray-500 hover:text-pink-600 bg-gray-100 hover:bg-pink-50 px-2 py-0.5 rounded-full transition-colors"
+                      title="내 이름·애칭 변경"
+                    >
+                      <Pencil className="w-2.5 h-2.5" />
+                      <span>애칭 변경</span>
+                    </button>
+                    {activePlan && activePlan.is_active && activePlan.plan_type !== "free" ? (
+                      <span className="text-[10px] font-bold text-pink-600 bg-pink-50 border border-pink-200 px-2 py-0.5 rounded-full flex items-center gap-0.5">
+                        <Crown className="w-3 h-3 text-pink-500" />
+                        VIP 결제 회원
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-medium text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                        무료 체험 회원
+                      </span>
+                    )}
+                  </div>
+                )}
                 <p className="text-xs text-muted-foreground mt-0.5">
                   진단 {diagnoses.length}회 완료 · {activePlan && activePlan.is_active && activePlan.plan_type !== "free" ? `${activePlan.plan_name} 결제 완료` : "미결제"}
                 </p>

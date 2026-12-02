@@ -3,14 +3,13 @@ import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Heart, MessageCircle, RotateCcw, TrendingUp, TrendingDown, Minus, AlertTriangle, Shield, ShieldCheck, CheckCircle, CheckCircle2, Sparkles, BookOpen, Target, Lightbulb, RefreshCw, Download, Loader2, Share2, Mail, Link2, X as XIcon, Lock, Crown, Zap, Star, ChevronRight, Users } from "lucide-react";
 import { createClient } from "@metagptx/web-sdk";
 import { toast } from "sonner";
-import html2canvas from "html2canvas";
-import jsPDF from "jspdf";
 import BlurPaywallSection from "@/components/BlurPaywallSection";
 import PartnerInviteModal from "@/components/PartnerInviteModal";
 import DailyRoutineCard from "@/components/DailyRoutineCard";
 import RelationshipTrendTracker from "@/components/RelationshipTrendTracker";
 import Footer from "@/components/Footer";
 import { analyzeDiagnosisAnswers } from "@/lib/diagnosisAnalysis";
+import { buildCoupleCrossSummary } from "@/lib/coupleCrossAnalysis";
 import { syncUserDataWithCloud, fetchRemoteDiagnosisById } from "@/lib/userSync";
 import { shareViaKakaoTalk } from "@/lib/kakaoShare";
 import { goBackOrHome } from "@/lib/navigation";
@@ -1038,6 +1037,11 @@ ${topWeakLines}
     toast.info("PDF를 생성하고 있습니다...");
 
     try {
+      const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
+        import("html2canvas"),
+        import("jspdf"),
+      ]);
+
       const el = pdfContentRef.current;
       el.style.display = "block";
       el.style.position = "absolute";
@@ -1469,8 +1473,15 @@ ${topWeakLines}
                       partnerScoresObj = {};
                     }
                     const partnerTotal = Number(partnerComparison.total_score) || 0;
-                    const diffAbs = Math.abs(totalScore - partnerTotal);
-                    const synchroRate = Math.max(52, Math.min(99, Math.round(100 - diffAbs / 2.5)));
+                    const crossSummary = buildCoupleCrossSummary(
+                      scores,
+                      totalScore,
+                      partnerScoresObj,
+                      partnerTotal,
+                      "나",
+                      partnerComparison.authorName || "연인"
+                    );
+                    const synchroRate = crossSummary.synchroRate;
 
                     return (
                       <div className="space-y-4">
@@ -1532,6 +1543,36 @@ ${topWeakLines}
                               </div>
                             );
                           })}
+                        </div>
+
+                        <div className="bg-white rounded-2xl p-4 border border-purple-200/80 space-y-2.5">
+                          <div className="flex items-center gap-1.5">
+                            <Sparkles className="w-4 h-4 text-purple-600" />
+                            <p className="text-xs font-extrabold text-purple-950">
+                              AI 커플 교차 해석 및 맞춤 대화 가이드
+                            </p>
+                          </div>
+                          <p className="text-xs font-bold text-gray-900">
+                            {crossSummary.headline}
+                          </p>
+                          <ul className="space-y-1.5 text-[11.5px] text-gray-700 leading-relaxed">
+                            {crossSummary.threeLineGuide.map((line, i) => (
+                              <li key={i} className="flex items-start gap-1.5">
+                                <span className="font-black text-pink-600 flex-shrink-0">
+                                  {i + 1}.
+                                </span>
+                                <span>{line}</span>
+                              </li>
+                            ))}
+                          </ul>
+                          <div className="bg-pink-50/70 rounded-xl p-3 border border-pink-100 mt-1">
+                            <p className="text-[10px] font-extrabold text-pink-700 mb-1">
+                              💬 오늘 저녁 바로 써먹는 추천 대화문
+                            </p>
+                            <p className="text-xs font-bold text-gray-800 italic">
+                              "{crossSummary.dinnerScript}"
+                            </p>
+                          </div>
                         </div>
                       </div>
                     );

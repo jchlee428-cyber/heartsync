@@ -1,2 +1,8 @@
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /auth/
+Disallow: /payment-success
+Disallow: /payment-history
+
+Sitemap: https://www.heartsync.kr/sitemap.xml
