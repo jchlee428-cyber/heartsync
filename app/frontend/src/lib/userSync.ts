@@ -1,6 +1,46 @@
 const DELETED_DIAG_IDS_KEY = "heartsync_deleted_diagnosis_ids";
 const DEVICE_UID_KEY = "heartsync_device_uid";
+const LAST_PROVIDER_KEY = "heartsync_last_login_provider";
+const LAST_LOGIN_HINT_KEY = "heartsync_last_login_hint";
 const KAKAO_REST_CLIENT_ID = "1e8f2942e455a8d4a2fa44b3ff6102c6";
+
+export type SocialLoginProvider = "kakao" | "naver" | "google";
+
+export function saveLastLoginProvider(
+  provider: SocialLoginProvider,
+  hint?: string
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(LAST_PROVIDER_KEY, provider);
+    if (hint) {
+      localStorage.setItem(LAST_LOGIN_HINT_KEY, hint);
+    } else {
+      localStorage.removeItem(LAST_LOGIN_HINT_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function getLastLoginProvider(): {
+  provider: SocialLoginProvider | null;
+  hint: string | null;
+} {
+  if (typeof window === "undefined") return { provider: null, hint: null };
+  try {
+    const raw = localStorage.getItem(LAST_PROVIDER_KEY);
+    if (raw === "kakao" || raw === "naver" || raw === "google") {
+      return {
+        provider: raw,
+        hint: localStorage.getItem(LAST_LOGIN_HINT_KEY),
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return { provider: null, hint: null };
+}
 
 const LEGACY_SHARED_IDENTITIES = new Set([
   "anonymous_default",
@@ -520,6 +560,23 @@ export function clearLocalDiagnosisCache(): void {
  */
 export async function clearUserSessionOnLogout(): Promise<void> {
   if (typeof window === "undefined") return;
+  try {
+    if (!localStorage.getItem(LAST_PROVIDER_KEY)) {
+      const parsed = JSON.parse(localStorage.getItem("user") || "{}");
+      const emailStr = String(parsed?.email || "").toLowerCase();
+      const idStr = String(parsed?.id || "").toLowerCase();
+      if (parsed?.provider === "kakao" || idStr.includes("kakao") || emailStr.includes("kakao")) {
+        saveLastLoginProvider("kakao", parsed?.name || undefined);
+      } else if (parsed?.provider === "naver" || idStr.includes("naver") || emailStr.endsWith("@naver.com")) {
+        saveLastLoginProvider("naver", emailStr || undefined);
+      } else if (parsed?.provider === "google" || idStr.includes("google") || emailStr.endsWith("@gmail.com")) {
+        saveLastLoginProvider("google", emailStr || undefined);
+      }
+    }
+  } catch {
+    // ignore
+  }
+
   const currentKey = getCurrentUserKey();
   if (currentKey) {
     try {
@@ -587,6 +644,8 @@ export async function deleteUserAccountPermanently(): Promise<void> {
   localStorage.removeItem("heartsync_claimed_gift_ticket");
   localStorage.removeItem("heartsync_alimtalk_phone");
   localStorage.removeItem("heartsync_alimtalk_subscribed");
+  localStorage.removeItem(LAST_PROVIDER_KEY);
+  localStorage.removeItem(LAST_LOGIN_HINT_KEY);
   localStorage.setItem("isLougOutManual", "true");
   window.dispatchEvent(new Event("heartsync-auth-changed"));
 }

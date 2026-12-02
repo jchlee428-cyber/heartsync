@@ -4,6 +4,7 @@ import { Heart, Loader2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import {
   clearLocalDiagnosisCache,
+  saveLastLoginProvider,
   syncUserDataWithCloud,
 } from "@/lib/userSync";
 
@@ -108,6 +109,7 @@ export default function KakaoCallbackPage() {
         localStorage.setItem("user", JSON.stringify(finalUser));
         localStorage.setItem("isLougOutManual", "false");
         localStorage.removeItem("heartsync_oauth_redirect");
+        saveLastLoginProvider("kakao", finalUser.name || undefined);
 
         await syncUserDataWithCloud(normalizedEmail);
         window.dispatchEvent(new Event("heartsync-auth-changed"));

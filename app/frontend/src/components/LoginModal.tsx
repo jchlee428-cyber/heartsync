@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import {
   clearLocalDiagnosisCache,
   getDeterministicUserIdentity,
+  getLastLoginProvider,
+  saveLastLoginProvider,
   startKakaoOAuthLogin,
   syncUserDataWithCloud,
 } from "@/lib/userSync";
@@ -21,6 +23,12 @@ interface LoginModalProps {
   redirectUrl?: string;
 }
 
+const PROVIDER_LABELS = {
+  kakao: "카카오",
+  naver: "네이버",
+  google: "Google",
+} as const;
+
 export default function LoginModal({
   isOpen,
   onClose,
@@ -31,6 +39,7 @@ export default function LoginModal({
   const [expandedProvider, setExpandedProvider] = useState<"naver" | "google" | null>(null);
   const [socialEmail, setSocialEmail] = useState("");
   const [socialName, setSocialName] = useState("");
+  const lastLogin = getLastLoginProvider();
 
   const handleKakaoClick = () => {
     setLoadingProvider("kakao");
@@ -121,6 +130,7 @@ export default function LoginModal({
       localStorage.setItem("token", token);
       localStorage.setItem("user", JSON.stringify(user));
       localStorage.setItem("isLougOutManual", "false");
+      saveLastLoginProvider(provider, deterministic.email);
 
       await syncUserDataWithCloud(user.email || user.id);
       window.dispatchEvent(new Event("heartsync-auth-changed"));
@@ -165,11 +175,28 @@ export default function LoginModal({
         </div>
 
         <div className="p-6 space-y-3.5 bg-white">
+          {lastLogin.provider && (
+            <div className="bg-pink-50/80 border border-pink-200/80 rounded-2xl px-3.5 py-2.5 text-center">
+              <p className="text-[11px] font-bold text-pink-700">
+                ⚡ 최근에{" "}
+                <span className="underline">
+                  {PROVIDER_LABELS[lastLogin.provider]}
+                </span>{" "}
+                계정으로 로그인하셨어요
+              </p>
+              <p className="text-[10px] text-gray-500 mt-0.5">
+                같은 로그인 수단을 선택하시면 기존 진단·결제 기록이 그대로 이어집니다.
+              </p>
+            </div>
+          )}
+
           {/* 1위: 카카오 실제 OAuth 로그인 */}
           <button
             onClick={handleKakaoClick}
             disabled={!!loadingProvider}
-            className="w-full relative flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-2xl font-black text-[15px] bg-[#FEE500] hover:bg-[#FADA0A] text-[#191919] transition-all duration-200 shadow-sm active:scale-98 disabled:opacity-50"
+            className={`w-full relative flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-2xl font-black text-[15px] bg-[#FEE500] hover:bg-[#FADA0A] text-[#191919] transition-all duration-200 shadow-sm active:scale-98 disabled:opacity-50 ${
+              lastLogin.provider === "kakao" ? "ring-2 ring-pink-500 ring-offset-2" : ""
+            }`}
           >
             {loadingProvider === "kakao" ? (
               <Loader2 className="w-5 h-5 animate-spin text-[#191919]" />
@@ -179,9 +206,15 @@ export default function LoginModal({
                   <path d="M12 3C6.477 3 2 6.477 2 10.767c0 2.766 1.87 5.187 4.708 6.551-.194.698-.707 2.53-.81 2.923-.13.486.177.48.374.348.156-.104 2.47-1.69 3.475-2.378.736.104 1.493.158 2.253.158 5.523 0 10-3.477 10-7.767C22 6.477 17.523 3 12 3z" />
                 </svg>
                 <span>카카오로 1초 만에 시작하기</span>
-                <span className="absolute right-3.5 bg-rose-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs">
-                  2030 1위
-                </span>
+                {lastLogin.provider === "kakao" ? (
+                  <span className="absolute right-3 bg-gray-900 text-[#FEE500] text-[10px] font-extrabold px-2 py-0.5 rounded-full shadow-xs">
+                    ⚡ 최근 로그인
+                  </span>
+                ) : (
+                  <span className="absolute right-3.5 bg-rose-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs">
+                    2030 1위
+                  </span>
+                )}
               </>
             )}
           </button>
@@ -190,12 +223,19 @@ export default function LoginModal({
           <div className="space-y-2">
             <button
               onClick={() => {
-                setExpandedProvider(expandedProvider === "naver" ? null : "naver");
-                setSocialEmail("");
+                const next = expandedProvider === "naver" ? null : "naver";
+                setExpandedProvider(next);
+                setSocialEmail(
+                  next === "naver" && lastLogin.provider === "naver" && lastLogin.hint
+                    ? lastLogin.hint
+                    : ""
+                );
                 setSocialName("");
               }}
               disabled={!!loadingProvider}
-              className="w-full flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-2xl font-bold text-[15px] bg-[#03C75A] hover:bg-[#02B350] text-white transition-all duration-200 shadow-sm active:scale-98 disabled:opacity-50"
+              className={`w-full relative flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-2xl font-bold text-[15px] bg-[#03C75A] hover:bg-[#02B350] text-white transition-all duration-200 shadow-sm active:scale-98 disabled:opacity-50 ${
+                lastLogin.provider === "naver" ? "ring-2 ring-emerald-500 ring-offset-2" : ""
+              }`}
             >
               {loadingProvider === "naver" ? (
                 <Loader2 className="w-5 h-5 animate-spin text-white" />
@@ -205,6 +245,11 @@ export default function LoginModal({
                     <path d="M16.273 12.845L7.376 0H0v24h7.726V11.155L16.624 24H24V0h-7.727z" />
                   </svg>
                   <span>네이버로 시작하기</span>
+                  {lastLogin.provider === "naver" && (
+                    <span className="absolute right-3 bg-white text-[#03C75A] text-[10px] font-extrabold px-2 py-0.5 rounded-full shadow-xs">
+                      ⚡ 최근 로그인
+                    </span>
+                  )}
                 </>
               )}
             </button>
@@ -246,12 +291,19 @@ export default function LoginModal({
           <div className="space-y-2">
             <button
               onClick={() => {
-                setExpandedProvider(expandedProvider === "google" ? null : "google");
-                setSocialEmail("");
+                const next = expandedProvider === "google" ? null : "google";
+                setExpandedProvider(next);
+                setSocialEmail(
+                  next === "google" && lastLogin.provider === "google" && lastLogin.hint
+                    ? lastLogin.hint
+                    : ""
+                );
                 setSocialName("");
               }}
               disabled={!!loadingProvider}
-              className="w-full flex items-center justify-center gap-2.5 py-3 px-4 rounded-2xl font-bold text-[14px] bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 transition-all duration-200 shadow-xs active:scale-98 disabled:opacity-50"
+              className={`w-full relative flex items-center justify-center gap-2.5 py-3 px-4 rounded-2xl font-bold text-[14px] bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 transition-all duration-200 shadow-xs active:scale-98 disabled:opacity-50 ${
+                lastLogin.provider === "google" ? "ring-2 ring-blue-500 ring-offset-2" : ""
+              }`}
             >
               {loadingProvider === "google" ? (
                 <Loader2 className="w-5 h-5 animate-spin text-gray-500" />
@@ -276,6 +328,11 @@ export default function LoginModal({
                     />
                   </svg>
                   <span>Google 계정으로 로그인</span>
+                  {lastLogin.provider === "google" && (
+                    <span className="absolute right-3 bg-blue-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full shadow-xs">
+                      ⚡ 최근 로그인
+                    </span>
+                  )}
                 </>
               )}
             </button>
