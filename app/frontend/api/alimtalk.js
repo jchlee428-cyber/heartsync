@@ -16,6 +16,67 @@ const DEFAULT_TEMPLATES = {
 };
 const TMP_SUBS_FILE = "/tmp/heartsync_alimtalk_subs.json";
 
+const SUPABASE_URL = String(
+  process.env.SUPABASE_URL || "https://qxkpjbcuxltacbrlwrzh.supabase.co"
+)
+  .trim()
+  .replace(/\/+$/, "");
+
+const SUPABASE_ANON_KEY = String(
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF4a3BqYmN1eGx0YWNicmx3cnpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MjQ4OTAsImV4cCI6MjExMTIwMDg5MH0.LhwAbrPGvnV4LwzVqGzT66UK0In1rkbNGFUUpou_o9U"
+).trim();
+
+function deriveSupabaseRpcToken() {
+  if (process.env.SUPABASE_RPC_TOKEN) {
+    return String(process.env.SUPABASE_RPC_TOKEN).trim();
+  }
+  const secret = String(
+    process.env.SOLAPI_API_SECRET ||
+      process.env.TOSS_SECRET_KEY ||
+      process.env.VITE_TOSS_SECRET_KEY ||
+      process.env.TOSS_LIVE_SECRET_KEY ||
+      ""
+  )
+    .trim()
+    .replace(/^['"]|['"]$/g, "");
+  if (!secret) return "";
+  return crypto
+    .createHmac("sha256", secret)
+    .update("heartsync_supabase_rpc_v1")
+    .digest("hex");
+}
+
+async function persistSubscriptionToSupabase(record) {
+  const rpcToken = deriveSupabaseRpcToken();
+  if (
+    !SUPABASE_URL ||
+    !SUPABASE_ANON_KEY ||
+    (!rpcToken && !process.env.SUPABASE_SERVICE_ROLE_KEY)
+  ) {
+    return false;
+  }
+  try {
+    const resp = await fetch(
+      `${SUPABASE_URL}/rest/v1/rpc/hs_log_alimtalk_sub`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          ...(rpcToken ? { "x-hs-rpc-token": rpcToken } : {}),
+        },
+        body: JSON.stringify({ p_token: rpcToken, p_record: record }),
+      }
+    );
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
 function getSolapiConfig() {
   return {
     apiKey: String(process.env.SOLAPI_API_KEY || "").trim(),
@@ -371,7 +432,7 @@ export default async function handler(req, res) {
         }
       }
 
-      saveLocalSubscription({
+      const subRecord = {
         phone: cleanPhone,
         partnerName,
         preferredTime,
@@ -381,7 +442,9 @@ export default async function handler(req, res) {
         liveScheduledCount,
         scheduledResults,
         createdAt: new Date().toISOString(),
-      });
+      };
+      saveLocalSubscription(subRecord);
+      await persistSubscriptionToSupabase(subRecord);
 
       if (liveScheduledCount > 0) {
         return res.status(200).json({

@@ -1,7 +1,68 @@
+import crypto from "crypto";
 import fs from "fs";
 
 const TMP_SYNC_FILE = "/tmp/heartsync_user_sync.json";
 const TOSS_API_BASE = "https://api.tosspayments.com/v1";
+
+const SUPABASE_URL = String(
+  process.env.SUPABASE_URL || "https://qxkpjbcuxltacbrlwrzh.supabase.co"
+)
+  .trim()
+  .replace(/\/+$/, "");
+
+const SUPABASE_ANON_KEY = String(
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF4a3BqYmN1eGx0YWNicmx3cnpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MjQ4OTAsImV4cCI6MjExMTIwMDg5MH0.LhwAbrPGvnV4LwzVqGzT66UK0In1rkbNGFUUpou_o9U"
+).trim();
+
+function deriveSupabaseRpcToken() {
+  if (process.env.SUPABASE_RPC_TOKEN) {
+    return String(process.env.SUPABASE_RPC_TOKEN).trim();
+  }
+  const secret = String(
+    process.env.SOLAPI_API_SECRET ||
+      process.env.TOSS_SECRET_KEY ||
+      process.env.VITE_TOSS_SECRET_KEY ||
+      process.env.TOSS_LIVE_SECRET_KEY ||
+      ""
+  )
+    .trim()
+    .replace(/^['"]|['"]$/g, "");
+  if (!secret) return "";
+  return crypto
+    .createHmac("sha256", secret)
+    .update("heartsync_supabase_rpc_v1")
+    .digest("hex");
+}
+
+async function callSupabaseRpc(fnName, params = {}) {
+  const rpcToken = deriveSupabaseRpcToken();
+  if (
+    !SUPABASE_URL ||
+    !SUPABASE_ANON_KEY ||
+    (!rpcToken && !process.env.SUPABASE_SERVICE_ROLE_KEY)
+  ) {
+    return { ok: false, data: null };
+  }
+  try {
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        ...(rpcToken ? { "x-hs-rpc-token": rpcToken } : {}),
+      },
+      body: JSON.stringify({ p_token: rpcToken, ...params }),
+    });
+    if (!resp.ok) return { ok: false, data: null };
+    const data = await resp.json().catch(() => null);
+    return { ok: true, data };
+  } catch {
+    return { ok: false, data: null };
+  }
+}
 
 const PLAN_META = {
   single_analysis: { name: "개인 정밀 분석 (1회권)", basePrice: 19900, days: 30, analyses: 1, tier: 1 },
@@ -176,6 +237,115 @@ function ensureUserBucket(userKey) {
     };
   }
   return memoryStore.users[userKey];
+}
+
+function hydrateOwnerMetaFromDb(ownerMeta) {
+  if (!ownerMeta || typeof ownerMeta !== "object") return;
+  if (ownerMeta.ownerUserKey && !memoryStore.ownerUserKey) {
+    memoryStore.ownerUserKey = String(ownerMeta.ownerUserKey);
+  }
+  if (Array.isArray(ownerMeta.ownerDeletedIds)) {
+    memoryStore.ownerDeletedIds = Array.from(
+      new Set(
+        [
+          ...(ownerMeta.ownerDeletedIds || []),
+          ...(memoryStore.ownerDeletedIds || []),
+        ].map(String)
+      )
+    );
+  }
+  seedStaticDiagnosesMap();
+}
+
+async function loadUserStateFromDb(userKey) {
+  if (!userKey || isLegacySharedKey(userKey)) return false;
+  const rpc = await callSupabaseRpc("hs_get_user_state", {
+    p_user_key: userKey,
+  });
+  if (!rpc.ok || !rpc.data) return false;
+
+  hydrateOwnerMetaFromDb(rpc.data.ownerMeta);
+
+  const bucket = ensureUserBucket(userKey);
+  const dbUser = rpc.data.user;
+  if (dbUser && typeof dbUser === "object") {
+    const dbDeleted = Array.isArray(dbUser.deletedDiagnosisIds)
+      ? dbUser.deletedDiagnosisIds.map(String)
+      : [];
+    bucket.deletedDiagnosisIds = Array.from(
+      new Set([...(bucket.deletedDiagnosisIds || []).map(String), ...dbDeleted])
+    ).slice(-300);
+
+    bucket.orders = mergeOrders(
+      Array.isArray(dbUser.orders) ? dbUser.orders : [],
+      bucket.orders || []
+    );
+    if (dbUser.profileName && !bucket.profileName) {
+      bucket.profileName = String(dbUser.profileName);
+    }
+    if (dbUser.claimedGiftTicketId && !bucket.claimedGiftTicketId) {
+      bucket.claimedGiftTicketId = String(dbUser.claimedGiftTicketId);
+    }
+    if (dbUser.activePlan && !bucket.activePlan) {
+      bucket.activePlan = dbUser.activePlan;
+    }
+    if (dbUser.isOwner) {
+      bucket.isOwner = true;
+      if (!memoryStore.ownerUserKey) {
+        memoryStore.ownerUserKey = userKey;
+      }
+    }
+    if (dbUser.updatedAt) {
+      bucket.updatedAt = String(dbUser.updatedAt);
+    }
+  }
+
+  const deletedSet = new Set((bucket.deletedDiagnosisIds || []).map(String));
+  const dbDiags = Array.isArray(rpc.data.diagnoses) ? rpc.data.diagnoses : [];
+  bucket.diagnoses = mergeDiagnoses(dbDiags, bucket.diagnoses || [], deletedSet);
+  for (const d of bucket.diagnoses) {
+    if (d && d.id) {
+      memoryStore.diagnosesById[String(d.id)] = d;
+    }
+  }
+  return true;
+}
+
+async function persistUserStateToDb(userKey, bucket, userId = "", isOwner = false) {
+  saveStore();
+  if (!userKey || isLegacySharedKey(userKey)) return false;
+
+  const userPayload = {
+    userId: String(userId || "").trim() || null,
+    orders: Array.isArray(bucket.orders) ? bucket.orders : [],
+    activePlan: bucket.activePlan || null,
+    claimedGiftTicketId: bucket.claimedGiftTicketId || null,
+    isOwner: Boolean(isOwner || bucket.isOwner),
+  };
+  if (bucket.profileName) {
+    userPayload.profileName = String(bucket.profileName);
+  }
+
+  const ownerMeta =
+    memoryStore.ownerUserKey ||
+    (Array.isArray(memoryStore.ownerDeletedIds) &&
+      memoryStore.ownerDeletedIds.length > 0)
+      ? {
+          ownerUserKey: memoryStore.ownerUserKey || "",
+          ownerDeletedIds: memoryStore.ownerDeletedIds || [],
+        }
+      : null;
+
+  const rpc = await callSupabaseRpc("hs_save_user_state", {
+    p_user_key: userKey,
+    p_user: userPayload,
+    p_diagnoses: Array.isArray(bucket.diagnoses) ? bucket.diagnoses : [],
+    p_deleted_ids: Array.isArray(bucket.deletedDiagnosisIds)
+      ? bucket.deletedDiagnosisIds
+      : [],
+    p_owner_meta: ownerMeta,
+  });
+  return rpc.ok;
 }
 
 function mergeDiagnoses(existingList, incomingList, deletedIdsSet) {
@@ -640,7 +810,14 @@ function getDiagnosisEpochMs(diag) {
   return Number.isNaN(ms) ? 0 : ms;
 }
 
-function collectGiftTicketDiagnoses(cleanTicketId, orderId, createdMs, buyerUserKey, baseDiagnoses) {
+function collectGiftTicketDiagnoses(
+  cleanTicketId,
+  orderId,
+  createdMs,
+  buyerUserKey,
+  baseDiagnoses,
+  dbRelatedDiagnoses = []
+) {
   const byId = new Map();
   for (const item of baseDiagnoses || []) {
     if (item && item.id && !isLegacySharedKey(item.userKey)) {
@@ -666,6 +843,29 @@ function collectGiftTicketDiagnoses(cleanTicketId, orderId, createdMs, buyerUser
         _ms: diagMs || 1796105405764,
       });
     }
+  }
+
+  for (const rel of dbRelatedDiagnoses || []) {
+    const d = rel?.diagnosis;
+    const uKey = String(rel?.userKey || "")
+      .trim()
+      .toLowerCase();
+    if (!d || !d.id || isLegacySharedKey(uKey)) continue;
+    const diagMs = getDiagnosisEpochMs(d);
+    const matchesTicketTag = String(d.gift_ticket_id || "") === cleanTicketId;
+    const createdAfterPurchase = createdMs > 0 && diagMs >= createdMs - 60000;
+    if (!matchesTicketTag && !createdAfterPurchase) continue;
+
+    memoryStore.diagnosesById[String(d.id)] = d;
+    byId.set(String(d.id), {
+      id: String(d.id),
+      userKey: uKey,
+      authorName: String(d.authorName || rel?.authorName || "").trim(),
+      scores: d.scores,
+      total_score: Number(d.total_score) || 0,
+      created_at: d.created_at || new Date(diagMs || Date.now()).toISOString(),
+      _ms: diagMs || Date.now(),
+    });
   }
 
   for (const [uKey, uBucket] of Object.entries(memoryStore.users || {})) {
@@ -717,7 +917,33 @@ async function verifyGiftTicketWithToss(rawTicketId) {
   }
 
   const orderId = `order_${cleanTicketId}`;
-  const stored = memoryStore.giftTicketsById[cleanTicketId] || null;
+  const dbCtx = await callSupabaseRpc("hs_get_gift_ticket_context", {
+    p_ticket_id: cleanTicketId,
+  });
+  if (dbCtx.ok && dbCtx.data?.ownerMeta) {
+    hydrateOwnerMetaFromDb(dbCtx.data.ownerMeta);
+  }
+  const dbTicket = dbCtx.ok && dbCtx.data?.ticket ? dbCtx.data.ticket : null;
+  const dbRelatedDiagnoses =
+    dbCtx.ok && Array.isArray(dbCtx.data?.relatedDiagnoses)
+      ? dbCtx.data.relatedDiagnoses
+      : [];
+
+  const localStored = memoryStore.giftTicketsById[cleanTicketId] || null;
+  const stored =
+    dbTicket || localStored
+      ? {
+          ...(localStored || {}),
+          ...(dbTicket || {}),
+          diagnoses: [
+            ...(Array.isArray(localStored?.diagnoses)
+              ? localStored.diagnoses
+              : []),
+            ...(Array.isArray(dbTicket?.diagnoses) ? dbTicket.diagnoses : []),
+          ],
+        }
+      : null;
+
   const secretKey = resolveTossSecretKey();
 
   let tossFound = null;
@@ -783,23 +1009,29 @@ async function verifyGiftTicketWithToss(rawTicketId) {
   }
 
   if (tossFound?.isCanceled) {
+    const canceledTicket = {
+      ticketId: cleanTicketId,
+      orderId,
+      senderName: stored?.senderName || "보낸 분",
+      recipientName: stored?.recipientName || "연인",
+      loveLetter: stored?.loveLetter || "",
+      planType: stored?.planType || "monthly_subscription",
+      planName: stored?.planName || "커플 듀얼 매칭 패키지 (2인)",
+      amount: tossFound.amount || stored?.amount || 29000,
+      method: tossFound.method || "토스페이먼츠",
+      createdAt:
+        tossFound.approvedAt || stored?.createdAt || new Date().toISOString(),
+      status: "CANCELLED",
+      diagnoses: stored?.diagnoses || [],
+    };
+    memoryStore.giftTicketsById[cleanTicketId] = canceledTicket;
+    await callSupabaseRpc("hs_upsert_gift_ticket", {
+      p_ticket: canceledTicket,
+    });
     return {
       valid: false,
       status: "CANCELLED",
-      ticket: {
-        ticketId: cleanTicketId,
-        orderId,
-        senderName: stored?.senderName || "보낸 분",
-        recipientName: stored?.recipientName || "연인",
-        loveLetter: stored?.loveLetter || "",
-        planType: stored?.planType || "monthly_subscription",
-        planName: stored?.planName || "커플 듀얼 매칭 패키지 (2인)",
-        amount: tossFound.amount || stored?.amount || 29000,
-        method: tossFound.method || "토스페이먼츠",
-        createdAt: tossFound.approvedAt || stored?.createdAt || new Date().toISOString(),
-        status: "CANCELLED",
-        diagnoses: stored?.diagnoses || [],
-      },
+      ticket: canceledTicket,
     };
   }
 
@@ -817,7 +1049,8 @@ async function verifyGiftTicketWithToss(rawTicketId) {
     orderId,
     createdMs,
     stored?.buyerUserKey || "",
-    Array.isArray(stored?.diagnoses) ? stored.diagnoses : []
+    Array.isArray(stored?.diagnoses) ? stored.diagnoses : [],
+    dbRelatedDiagnoses
   );
 
   const ticketObj = {
@@ -831,7 +1064,7 @@ async function verifyGiftTicketWithToss(rawTicketId) {
     planType: stored?.planType || inferred.planType,
     planName: stored?.planName || meta.name,
     amount,
-    method: tossFound?.method || "휴대폰/간편결제",
+    method: tossFound?.method || stored?.method || "휴대폰/간편결제",
     createdAt,
     expiresAt,
     verifiedLive: Boolean(tossFound?.isDone),
@@ -839,11 +1072,14 @@ async function verifyGiftTicketWithToss(rawTicketId) {
     diagnoses: mergedDiagnoses,
   };
 
-  // Persist enriched ticket in memoryStore
+  // Persist enriched ticket in memoryStore & Supabase
   memoryStore.giftTicketsById[cleanTicketId] = {
     ...(stored || {}),
     ...ticketObj,
   };
+  await callSupabaseRpc("hs_upsert_gift_ticket", {
+    p_ticket: memoryStore.giftTicketsById[cleanTicketId],
+  });
 
   const remainingAnalyses =
     meta.analyses >= 900
@@ -862,7 +1098,13 @@ async function verifyGiftTicketWithToss(rawTicketId) {
     gift_ticket_id: cleanTicketId,
   };
 
-  return { valid: true, status: "ACTIVE", ticket: ticketObj, activePlan };
+  return {
+    valid: true,
+    status: "ACTIVE",
+    ticket: ticketObj,
+    activePlan,
+    storage: dbCtx.ok ? "supabase" : "tmp_fallback",
+  };
 }
 
 export default async function handler(req, res) {
@@ -883,8 +1125,22 @@ export default async function handler(req, res) {
       ? String(req.query.diagnosisId)
       : "";
     if (diagnosisId) {
+      const rpcDiag = await callSupabaseRpc("hs_get_diagnosis_by_id", {
+        p_diagnosis_id: diagnosisId,
+      });
+      if (rpcDiag.ok && rpcDiag.data && rpcDiag.data.id) {
+        memoryStore.diagnosesById[diagnosisId] = rpcDiag.data;
+        saveStore();
+        return res.status(200).json({
+          diagnosis: rpcDiag.data,
+          storage: "supabase",
+        });
+      }
       const found = memoryStore.diagnosesById[diagnosisId] || null;
-      return res.status(200).json({ diagnosis: found });
+      return res.status(200).json({
+        diagnosis: found,
+        storage: rpcDiag.ok ? "supabase" : "tmp_fallback",
+      });
     }
 
     const userKey = normalizeUserKey(req.query?.userKey);
@@ -901,12 +1157,15 @@ export default async function handler(req, res) {
       });
     }
 
+    await loadUserStateFromDb(userKey);
+
     const isOwner = checkAndBindVerifiedOwner(
       userKey,
       req.query?.userName || "",
       req.query?.buyerPhone || ""
     );
     const bucket = ensureUserBucket(userKey);
+    if (isOwner) bucket.isOwner = true;
     const restoredDiagnosisIds = isOwner ? restoreOwnerDiagnosesIntoBucket(bucket) : [];
 
     const { orders: reconciledOrders, syncDiag } = await reconcileOrdersWithToss(
@@ -933,7 +1192,12 @@ export default async function handler(req, res) {
       syncDiag.hasSecret,
       claimedPlan
     );
-    saveStore();
+    const dbSaved = await persistUserStateToDb(
+      userKey,
+      bucket,
+      req.query?.userId || "",
+      isOwner
+    );
 
     return res.status(200).json({
       userKey,
@@ -945,11 +1209,12 @@ export default async function handler(req, res) {
       deletedDiagnosisIds: bucket.deletedDiagnosisIds || [],
       restoredDiagnosisIds,
       syncDiag,
+      storage: dbSaved ? "supabase" : "tmp_fallback",
       updatedAt: bucket.updatedAt,
     });
   }
 
-      if (req.method === "POST") {
+  if (req.method === "POST") {
     try {
       const body =
         typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
@@ -964,13 +1229,20 @@ export default async function handler(req, res) {
         if (!trimmedName) {
           return res.status(400).json({ error: "표시할 이름 또는 애칭을 입력해주세요." });
         }
+        await loadUserStateFromDb(uKey);
         const bucket = ensureUserBucket(uKey);
         bucket.profileName = trimmedName;
         bucket.updatedAt = new Date().toISOString();
-        saveStore();
+        const dbSaved = await persistUserStateToDb(
+          uKey,
+          bucket,
+          "",
+          Boolean(bucket.isOwner)
+        );
         return res.status(200).json({
           success: true,
           profileName: bucket.profileName,
+          storage: dbSaved ? "supabase" : "tmp_fallback",
         });
       }
 
@@ -985,8 +1257,10 @@ export default async function handler(req, res) {
           return res.status(403).json({ error: "결제자 휴대폰 번호가 일치하지 않습니다." });
         }
 
+        await loadUserStateFromDb(uKey);
         memoryStore.ownerUserKey = uKey;
         const bucket = ensureUserBucket(uKey);
+        bucket.isOwner = true;
         const restoredDiagnosisIds = restoreOwnerDiagnosesIntoBucket(bucket);
         const { orders: reconciledOrders, syncDiag } = await reconcileOrdersWithToss(
           bucket.orders,
@@ -1002,7 +1276,12 @@ export default async function handler(req, res) {
           null
         );
         bucket.updatedAt = new Date().toISOString();
-        saveStore();
+        const dbSaved = await persistUserStateToDb(
+          uKey,
+          bucket,
+          String(body.userId || "").trim(),
+          true
+        );
 
         return res.status(200).json({
           success: true,
@@ -1011,6 +1290,7 @@ export default async function handler(req, res) {
           orders: bucket.orders,
           activePlan: bucket.activePlan,
           restoredDiagnosisIds,
+          storage: dbSaved ? "supabase" : "tmp_fallback",
         });
       }
 
@@ -1025,6 +1305,7 @@ export default async function handler(req, res) {
           });
         }
 
+        await loadUserStateFromDb(uKey);
         const bucket = ensureUserBucket(uKey);
         const purgedIds = new Set((bucket.deletedDiagnosisIds || []).map(String));
 
@@ -1059,18 +1340,44 @@ export default async function handler(req, res) {
         bucket.profileName = null;
         bucket.withdrawnAt = new Date().toISOString();
         bucket.updatedAt = new Date().toISOString();
+
+        const ownerMeta =
+          memoryStore.ownerUserKey ||
+          (Array.isArray(memoryStore.ownerDeletedIds) &&
+            memoryStore.ownerDeletedIds.length > 0)
+            ? {
+                ownerUserKey: memoryStore.ownerUserKey || "",
+                ownerDeletedIds: memoryStore.ownerDeletedIds || [],
+              }
+            : null;
+
+        const purgeRpc = await callSupabaseRpc("hs_purge_user_account", {
+          p_user_key: uKey,
+          p_purged_ids: bucket.deletedDiagnosisIds,
+          p_owner_meta: ownerMeta,
+        });
         saveStore();
 
         return res.status(200).json({
           success: true,
-          purgedCount: purgedIds.size,
+          purgedCount: purgeRpc.ok && typeof purgeRpc.data?.purgedCount === "number"
+            ? purgeRpc.data.purgedCount
+            : purgedIds.size,
+          storage: purgeRpc.ok ? "supabase" : "tmp_fallback",
         });
       }
 
       // Gift Ticket Action 1: Save gift metadata before payment
       if (body.action === "save_gift_ticket" && body.ticketId) {
         const cleanId = String(body.ticketId).trim().replace(/^order_/, "");
-        const prev = memoryStore.giftTicketsById[cleanId] || {};
+        const dbCtx = await callSupabaseRpc("hs_get_gift_ticket_context", {
+          p_ticket_id: cleanId,
+        });
+        const dbPrev = dbCtx.ok && dbCtx.data?.ticket ? dbCtx.data.ticket : {};
+        const prev = {
+          ...(memoryStore.giftTicketsById[cleanId] || {}),
+          ...dbPrev,
+        };
         memoryStore.giftTicketsById[cleanId] = {
           ...prev,
           ticketId: cleanId,
@@ -1085,8 +1392,15 @@ export default async function handler(req, res) {
           createdAt: prev.createdAt || new Date().toISOString(),
           diagnoses: Array.isArray(prev.diagnoses) ? prev.diagnoses : [],
         };
+        const rpcSave = await callSupabaseRpc("hs_upsert_gift_ticket", {
+          p_ticket: memoryStore.giftTicketsById[cleanId],
+        });
         saveStore();
-        return res.status(200).json({ success: true, ticket: memoryStore.giftTicketsById[cleanId] });
+        return res.status(200).json({
+          success: true,
+          ticket: memoryStore.giftTicketsById[cleanId],
+          storage: rpcSave.ok ? "supabase" : "tmp_fallback",
+        });
       }
 
       // Gift Ticket Action 2: Recipient/Partner claims gift ticket on their phone
@@ -1095,10 +1409,17 @@ export default async function handler(req, res) {
         if (verified.valid && body.userKey) {
           const uKey = normalizeUserKey(body.userKey);
           if (!isLegacySharedKey(uKey)) {
+            await loadUserStateFromDb(uKey);
             const bucket = ensureUserBucket(uKey);
             bucket.claimedGiftTicketId = verified.ticket.ticketId;
             bucket.activePlan = verified.activePlan;
             bucket.updatedAt = new Date().toISOString();
+            await persistUserStateToDb(
+              uKey,
+              bucket,
+              "",
+              Boolean(bucket.isOwner)
+            );
           }
         }
         saveStore();
@@ -1108,18 +1429,38 @@ export default async function handler(req, res) {
       // Gift Ticket Action 3: Attach partner's completed diagnosis to the 2-person gift ticket for couple comparison
       if (body.action === "attach_gift_diagnosis" && body.ticketId && body.diagnosis) {
         const cleanId = String(body.ticketId).trim().replace(/^order_/, "");
-        const prev = memoryStore.giftTicketsById[cleanId] || {
+        const dbCtx = await callSupabaseRpc("hs_get_gift_ticket_context", {
+          p_ticket_id: cleanId,
+        });
+        const dbPrev = dbCtx.ok && dbCtx.data?.ticket ? dbCtx.data.ticket : {};
+        const dbRelated =
+          dbCtx.ok && Array.isArray(dbCtx.data?.relatedDiagnoses)
+            ? dbCtx.data.relatedDiagnoses
+            : [];
+        const prev = {
           ticketId: cleanId,
           diagnoses: [],
+          ...(memoryStore.giftTicketsById[cleanId] || {}),
+          ...dbPrev,
         };
         const diag = body.diagnosis;
+        let rpcAttached = { ok: false };
         if (diag && diag.id) {
-          memoryStore.diagnosesById[String(diag.id)] = diag;
+          const cleanAttachUserKey = String(body.userKey || "")
+            .trim()
+            .toLowerCase();
+          const cleanAuthorName = String(body.authorName || "").trim();
+          const enrichedDiag = {
+            ...diag,
+            gift_ticket_id: cleanId,
+            authorName: cleanAuthorName || diag.authorName || "",
+          };
+          memoryStore.diagnosesById[String(diag.id)] = enrichedDiag;
           const list = Array.isArray(prev.diagnoses) ? [...prev.diagnoses] : [];
           const summary = {
             id: String(diag.id),
-            userKey: String(body.userKey || "").trim().toLowerCase(),
-            authorName: String(body.authorName || "").trim(),
+            userKey: cleanAttachUserKey,
+            authorName: cleanAuthorName,
             scores: diag.scores,
             total_score: Number(diag.total_score) || 0,
             created_at: diag.created_at || new Date().toISOString(),
@@ -1136,14 +1477,23 @@ export default async function handler(req, res) {
             `order_${cleanId}`,
             createdMs,
             prev.buyerUserKey || "",
-            list
+            list,
+            dbRelated
           );
           memoryStore.giftTicketsById[cleanId] = prev;
+          rpcAttached = await callSupabaseRpc("hs_upsert_gift_ticket", {
+            p_ticket: prev,
+            p_attached_diagnosis: {
+              ...enrichedDiag,
+              userKey: cleanAttachUserKey || `gift_partner_${cleanId}`,
+            },
+          });
           saveStore();
         }
         return res.status(200).json({
           success: true,
           diagnoses: memoryStore.giftTicketsById[cleanId]?.diagnoses || [],
+          storage: rpcAttached.ok ? "supabase" : "tmp_fallback",
         });
       }
 
@@ -1185,6 +1535,8 @@ export default async function handler(req, res) {
         });
       }
 
+      await loadUserStateFromDb(userKey);
+
       const userId = String(body.userId || "").trim();
       const isOwner = checkAndBindVerifiedOwner(
         userKey,
@@ -1192,6 +1544,8 @@ export default async function handler(req, res) {
         body.buyerPhone || ""
       );
       const bucket = ensureUserBucket(userKey);
+      if (isOwner) bucket.isOwner = true;
+
       if (body.profileName) {
         const cleanPName = String(body.profileName).trim().slice(0, 24);
         if (cleanPName) bucket.profileName = cleanPName;
@@ -1272,7 +1626,12 @@ export default async function handler(req, res) {
       );
 
       bucket.updatedAt = new Date().toISOString();
-      saveStore();
+      const dbSaved = await persistUserStateToDb(
+        userKey,
+        bucket,
+        userId,
+        isOwner
+      );
 
       return res.status(200).json({
         success: true,
@@ -1285,6 +1644,7 @@ export default async function handler(req, res) {
         deletedDiagnosisIds: bucket.deletedDiagnosisIds,
         restoredDiagnosisIds,
         syncDiag,
+        storage: dbSaved ? "supabase" : "tmp_fallback",
         updatedAt: bucket.updatedAt,
       });
     } catch (err) {
