@@ -1,4 +1,108 @@
 const DELETED_DIAG_IDS_KEY = "heartsync_deleted_diagnosis_ids";
+const DEVICE_UID_KEY = "heartsync_device_uid";
+const KAKAO_REST_CLIENT_ID = "1e8f2942e455a8d4a2fa44b3ff6102c6";
+
+const LEGACY_SHARED_IDENTITIES = new Set([
+  "anonymous_default",
+  "kakao_member@heartsync.kr",
+  "naver_member@heartsync.kr",
+  "google_member@heartsync.kr",
+  "usr_kakao_sync",
+  "usr_naver_sync",
+  "usr_google_sync",
+  "demo@heartsync.co.kr",
+  "jimin@heartsync.co.kr",
+  "minjun@heartsync.co.kr",
+]);
+
+export function isLegacySharedIdentity(val?: string | null): boolean {
+  const cleaned = String(val || "").trim().toLowerCase();
+  return Boolean(cleaned && LEGACY_SHARED_IDENTITIES.has(cleaned));
+}
+
+function getOrCreateDeviceUid(): string {
+  if (typeof window === "undefined") return "srv_fallback";
+  try {
+    let uid = localStorage.getItem(DEVICE_UID_KEY);
+    if (!uid) {
+      uid = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem(DEVICE_UID_KEY, uid);
+    }
+    return uid;
+  } catch {
+    return `${Date.now().toString(36)}`;
+  }
+}
+
+/**
+ * Purges any pre-fix shared social session (`kakao_member@heartsync.kr`, etc.)
+ * and its poisoned deletedDiagnosisIds so two devices never share a bucket.
+ */
+export function purgeLegacySharedSessionIfNeeded(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    let hasLegacySession = false;
+    const rawUser = localStorage.getItem("user");
+    if (rawUser) {
+      try {
+        const parsed = JSON.parse(rawUser);
+        if (
+          isLegacySharedIdentity(parsed?.email) ||
+          isLegacySharedIdentity(parsed?.id)
+        ) {
+          hasLegacySession = true;
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    const diagOwner = localStorage.getItem("heartsync_diagnoses_owner");
+    const ordOwner = localStorage.getItem("heartsync_orders_owner");
+    if (isLegacySharedIdentity(diagOwner) || isLegacySharedIdentity(ordOwner)) {
+      hasLegacySession = true;
+    }
+
+    if (!hasLegacySession) return false;
+
+    clearLocalDiagnosisCache();
+    localStorage.removeItem(DELETED_DIAG_IDS_KEY);
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    localStorage.removeItem("heartsync_user");
+    localStorage.removeItem("isLoggedIn");
+    localStorage.removeItem("auth_token");
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("heartsync_orders");
+    localStorage.removeItem("heartsync_orders_owner");
+    localStorage.removeItem("heartsync_active_plan");
+    localStorage.removeItem("heartsync_active_test_plan");
+    localStorage.removeItem("heartsync_test_paid");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function startKakaoOAuthLogin(returnTo?: string): void {
+  if (typeof window === "undefined") return;
+  const targetPath =
+    returnTo && returnTo.startsWith("/")
+      ? returnTo
+      : `${window.location.pathname}${window.location.search}` || "/my";
+  try {
+    localStorage.setItem("heartsync_oauth_redirect", targetPath);
+  } catch {
+    // ignore
+  }
+  const redirectUri = `${window.location.origin}/auth/kakao/callback`;
+  const authUrl = `https://kauth.kakao.com/oauth/authorize?client_id=${encodeURIComponent(
+    KAKAO_REST_CLIENT_ID
+  )}&redirect_uri=${encodeURIComponent(
+    redirectUri
+  )}&response_type=code&state=${encodeURIComponent(targetPath)}`;
+  window.location.href = authUrl;
+}
 
 function simpleHash(str: string): string {
   let hash = 5381;
@@ -9,8 +113,7 @@ function simpleHash(str: string): string {
 }
 
 /**
- * Generates a deterministic user identity so logging in on PC and Mobile
- * with the same provider or email always produces the exact same user.id & email.
+ * Generates an isolated per-user identity so two different people NEVER share a bucket.
  */
 export function getDeterministicUserIdentity(
   provider: string,
@@ -23,17 +126,18 @@ export function getDeterministicUserIdentity(
     naver: "네이버",
     google: "Google",
     email: "이메일",
-    demo: "체험",
   };
 
   const normalizedProvider = (provider || "kakao").trim().toLowerCase();
   const rawEmail = (extraEmail || "").trim().toLowerCase();
+  const safeEmail = isLegacySharedIdentity(rawEmail) ? "" : rawEmail;
+  const deviceUid = getOrCreateDeviceUid();
 
   const resolvedEmail =
-    rawEmail ||
+    safeEmail ||
     (isAdmin
       ? "admin@heartsync.kr"
-      : `${normalizedProvider}_member@heartsync.kr`);
+      : `${normalizedProvider}_dev_${deviceUid}@device.heartsync.kr`);
 
   const resolvedName =
     (extraName || "").trim() ||
@@ -43,9 +147,9 @@ export function getDeterministicUserIdentity(
 
   const resolvedId = isAdmin
     ? "admin_heartsync_root"
-    : rawEmail
+    : safeEmail
       ? `usr_${normalizedProvider}_${simpleHash(resolvedEmail)}`
-      : `usr_${normalizedProvider}_sync`;
+      : `usr_${normalizedProvider}_dev_${deviceUid}`;
 
   return {
     id: resolvedId,
@@ -62,14 +166,15 @@ export function getDeterministicUserIdentity(
 
 export function getCurrentUserKey(): string | null {
   if (typeof window === "undefined") return null;
+  purgeLegacySharedSessionIfNeeded();
   try {
     const rawUser = localStorage.getItem("user");
     if (rawUser) {
       const parsed = JSON.parse(rawUser);
-      if (parsed?.email) {
+      if (parsed?.email && !isLegacySharedIdentity(parsed.email)) {
         return String(parsed.email).trim().toLowerCase();
       }
-      if (parsed?.id) {
+      if (parsed?.id && !isLegacySharedIdentity(parsed.id)) {
         return String(parsed.id).trim().toLowerCase();
       }
     }
@@ -204,12 +309,13 @@ export async function syncUserDataWithCloud(
   orders: any[];
   activePlan: any | null;
 }> {
+  purgeLegacySharedSessionIfNeeded();
   const local = gatherLocalUserData();
   const userKey = explicitUserKey || getCurrentUserKey();
   const normalizedKey = String(userKey || "")
     .trim()
     .toLowerCase();
-  if (!normalizedKey) {
+  if (!normalizedKey || isLegacySharedIdentity(normalizedKey)) {
     return {
       diagnoses: local.diagnoses,
       orders: [],
@@ -226,24 +332,31 @@ export async function syncUserDataWithCloud(
     )
       .trim()
       .toLowerCase();
-    if (diagOwner && diagOwner !== "guest" && diagOwner !== normalizedKey) {
+    if (
+      isLegacySharedIdentity(diagOwner) ||
+      (diagOwner && diagOwner !== "guest" && diagOwner !== normalizedKey)
+    ) {
       localDiagnosesForUser = [];
     }
 
     const owner = String(localStorage.getItem("heartsync_orders_owner") || "")
       .trim()
       .toLowerCase();
-    if (!owner || owner !== normalizedKey) {
+    if (!owner || isLegacySharedIdentity(owner) || owner !== normalizedKey) {
       localOrdersForUser = [];
       localPlanForUser = null;
     }
   }
 
   let userId = "";
+  let userName = "";
+  let buyerPhone = "";
   if (typeof window !== "undefined") {
     try {
       const parsedUser = JSON.parse(localStorage.getItem("user") || "{}");
       if (parsedUser?.id) userId = String(parsedUser.id);
+      if (parsedUser?.name) userName = String(parsedUser.name);
+      buyerPhone = String(localStorage.getItem("heartsync_alimtalk_phone") || "");
     } catch {
       // ignore
     }
@@ -261,6 +374,8 @@ export async function syncUserDataWithCloud(
       body: JSON.stringify({
         userKey: normalizedKey,
         userId,
+        userName,
+        buyerPhone,
         diagnoses: localDiagnosesForUser,
         orders: localOrdersForUser,
         activePlan: localPlanForUser,
@@ -282,6 +397,12 @@ export async function syncUserDataWithCloud(
       ? data.deletedDiagnosisIds.map(String)
       : local.deletedDiagnosisIds;
     const deletedSet = new Set(serverDeleted);
+
+    if (Array.isArray(data.restoredDiagnosisIds)) {
+      for (const rId of data.restoredDiagnosisIds) {
+        deletedSet.delete(String(rId));
+      }
+    }
     saveDeletedDiagnosisIds(deletedSet);
 
     const syncedDiagnoses: any[] = Array.isArray(data.diagnoses)
@@ -548,5 +669,52 @@ export async function deleteSyncedDiagnosis(
     } catch {
       // ignore
     }
+  }
+}
+
+export async function claimOwnerBackupByPhone(
+  phone: string
+): Promise<{ ok: boolean; message: string; restoredCount?: number }> {
+  const userKey = getCurrentUserKey();
+  if (!userKey) {
+    return { ok: false, message: "먼저 카카오·네이버·Google로 로그인해 주세요." };
+  }
+  let userId = "";
+  try {
+    const parsedUser = JSON.parse(localStorage.getItem("user") || "{}");
+    if (parsedUser?.id) userId = String(parsedUser.id);
+  } catch {
+    // ignore
+  }
+
+  try {
+    const res = await fetch("/api/user-sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "claim_owner_backup",
+        userKey,
+        userId,
+        phone,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return {
+        ok: false,
+        message: data.error || "복구 요청 처리에 실패했습니다.",
+      };
+    }
+
+    localStorage.setItem("heartsync_alimtalk_phone", phone.replace(/\D/g, ""));
+    localStorage.removeItem(DELETED_DIAG_IDS_KEY);
+    const synced = await syncUserDataWithCloud(userKey);
+    return {
+      ok: true,
+      message: "기존 진단 리포트 및 결제 내역이 안전하게 복구되었습니다!",
+      restoredCount: synced.diagnoses.length,
+    };
+  } catch {
+    return { ok: false, message: "네트워크 오류가 발생했습니다." };
   }
 }

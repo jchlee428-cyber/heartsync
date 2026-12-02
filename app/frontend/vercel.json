@@ -58,6 +58,10 @@
       "destination": "/api/alimtalk"
     },
     {
+      "source": "/api/kakao-auth",
+      "destination": "/api/kakao-auth"
+    },
+    {
       "source": "/api/:match*",
       "destination": "https://heartsync-5tbs.onrender.com/api/:match*"
     },

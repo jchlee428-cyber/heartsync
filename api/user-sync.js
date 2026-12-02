@@ -11,11 +11,54 @@ const PLAN_META = {
   all_care_pass: { name: "30일 관계 개선 올케어 패스", basePrice: 49000, days: 30, analyses: 999, tier: 3 },
 };
 
+const LEGACY_SHARED_USER_KEYS = new Set([
+  "anonymous_default",
+  "kakao_member@heartsync.kr",
+  "naver_member@heartsync.kr",
+  "google_member@heartsync.kr",
+  "usr_kakao_sync",
+  "usr_naver_sync",
+  "usr_google_sync",
+  "demo@heartsync.co.kr",
+  "jimin@heartsync.co.kr",
+  "minjun@heartsync.co.kr",
+]);
+
+const OWNER_RESTORED_DIAGNOSES = [
+  {
+    "id": "local_1796105405764",
+    "answers": "{\"1\":3,\"2\":3,\"3\":4,\"4\":4,\"5\":4,\"6\":4,\"7\":4,\"8\":4,\"9\":4,\"10\":4,\"11\":4,\"12\":3,\"13\":1,\"14\":1,\"15\":1,\"16\":2,\"17\":2,\"18\":2,\"19\":1,\"20\":2,\"21\":1,\"22\":2,\"23\":3,\"24\":4,\"25\":4,\"26\":4,\"27\":4,\"28\":1,\"29\":2,\"30\":2,\"31\":4,\"32\":3,\"33\":1,\"34\":3,\"35\":3,\"36\":3,\"37\":2,\"38\":2,\"39\":3,\"40\":3,\"41\":2,\"42\":2,\"43\":2,\"44\":2,\"45\":2,\"46\":2,\"47\":2,\"48\":2,\"49\":2,\"50\":4}",
+    "scores": "{\"conflict\":22,\"intimacy\":19,\"trust\":37,\"values\":29,\"physical\":28}",
+    "total_score": 135,
+    "ai_report": "### 📊 종합 진단 결과\n현재 귀하의 관계는 위험 등급에 해당하며, 총점 135/250으로 전반적인 관계 상태에 개선이 필요한 상황입니다. 특히 정서적 친밀감이 낮아 관계의 근본적인 연결성이 부족한 것으로 보이며, 갈등 관리 측면에서도 부정적인 요소가 두드러집니다. 그러나 신뢰/애착 영역에서는 상대적으로 양호한 점수를 기록하고 있어, 이를 바탕으로 한 긍정적인 변화를 기대할 수 있습니다. 귀하의 주된 애착 역동은 경미한 회피형 경향으로, 이는 관계의 깊은 소통에 영향을 미칠 수 있는 요소입니다.\n\n### ⚡ 갈등 관리 분석 (22/50)\n**강점:** 귀하의 갈등 관리 능력에서 긍정적인 측면은 갈등 상황에 대한 인식이 있으며, 이로 인해 문제를 인식하고 해결하기 위한 노력을 할 수 있다는 것입니다.\n**개선점:** 그러나 비난, 경멸, 방어, 담쌓기·감정 억압, 회복 시도 실패 등의 갈등 독소가 활성화되어 있으며, 이는 갈등 상황에서 상대방의 말을 경청하기보다는 자신의 입장을 방어하는 경향이 있다는 것을 보여줍니다. 이는 대화의 흐름을 방해하고 신뢰를 약화시킬 수 있습니다.\n**실천 전략:** 1) 가트맨의 '부드러운 시작(Soft Start-up)' 기법을 활용하여 갈등 상황에서 부드럽고 긍정적인 언어로 대화를 시작해보세요. 2) 갈등 발생 시 '회복 시도(Repair Attempt)'를 통해 상대방에게 사과하거나 감정을 표현하며 대화를 이어나가도록 하세요. 3) 비난 대신 요청하기 기법을 통해 상대방의 행동에 대한 불만을 직접적으로 표현하기보다는 원하는 행동을 요청하는 방식으로 대화를 시도해보세요.\n\n### 💕 정서적 친밀감 분석 (19/50)\n**강점:** 귀하의 관계에서 상대방의 스트레스 요인에 대한 인식이 있다는 점은 긍정적으로 평가할 수 있습니다. 이는 기본적인 이해와 소통이 이루어지고 있음을 나타냅니다.\n**개선점:** 그러나 정서적 친밀감 문항에서 귀하가 느끼는 문제는 상대방과의 꿈과 목표에 대한 지지 부족, 의도적인 친밀감 결여, 취약성 공유의 부재 등으로 나타났습니다. 이는 서로에 대한 깊은 이해와 감정적 연결이 부족함을 의미합니다.\n**실천 전략:** 1) '사랑의 지도(Love Map)'를 업데이트하기 위해 서로의 꿈과 목표를 정기적으로 나누는 시간을 가져보세요. 2) '감정 은행 계좌'에 입금하기 위해 작은 배려나 긍정적인 피드백을 자주 주고받는 습관을 만들어보세요. 3) 브레네 브라운의 '취약성 공유'를 실천하여, 자신의 약점을 솔직하게 털어놓고 상대방과의 관계에서 더 깊은 연결을 시도해보세요.\n\n### 🤝 신뢰/애착 분석 (37/50)\n**강점:** 신뢰/애착 영역에서의 점수는 양호하며, 서로에 대한 신뢰와 관계의 투명성이 잘 유지되고 있음을 나타냅니다. 이는 관계의 안정성을 높이는 중요한 요소입니다.\n**개선점:** 그러나 경미한 회피형 애착 경향이 나타나며, 이는 상대방과의 정서적 연결을 강화하는 데 방해가 될 수 있습니다. 특히 불안형 애착 지수가 낮은 반면 회피형 애착 지수가 상대적으로 높아, 상대방과의 거리감을 느끼는 경향이 존재합니다.\n**실천 전략:** 1) 애착 안정화 전략으로 서로의 필요와 감정을 솔직하게 표현하는 대화를 정기적으로 시도해보세요. 2) 볼비의 '안전 기지(Secure Base)' 개념을 활용하여 서로에게 안정감을 주는 행동을 실천해보세요. 3) 신뢰 회복을 위해 일관성 있는 행동을 유지하고, 약속한 사항은 반드시 지키는 습관을 기르세요.\n\n### 🌟 가치관 분석 (29/50)\n**강점:** 귀하의 관계에서 가치관에 대한 논의가 이루어지고 있으며, 기본적인 이해는 존재한다고 볼 수 있습니다.\n**개선점:** 그러나 가치관 문항에서는 양가 가족에 대한 태도와 같은 문제로 갈등이 발생하고 있으며, 이는 영원한 문제로 분류될 가능성이 높습니다. 이러한 문제는 반복적으로 갈등을 일으킬 수 있습니다.\n**실천 전략:** 1) 가트맨의 '꿈 속의 꿈(Dreams Within Conflict)' 대화법을 활용하여 서로의 가치관과 꿈을 공유하는 시간을 가지세요. 2) 공유 의미 체계를 구축하기 위해 서로의 가치관에 대해 열린 마음으로 대화를 나누고, 이해를 깊이는 노력을 해보세요.\n\n### 🔥 신체적 만족도 분석 (28/50)\n**강점:** 신체적 만족도는 상대적으로 양호한 편이며, 기본적인 신체적 연결이 이루어지고 있음을 나타냅니다.\n**개선점:** 그러나 성적 소통과 비성적 스킨십의 부족이 눈에 띄며, 이는 두 사람 간의 정서적 연결을 약화시킬 수 있습니다.\n**실천 전략:** 1) 성적 소통을 향상시키기 위해 서로의 욕구와 기대에 대해 솔직하게 대화하는 시간을 가져보세요. 2) 일상적인 스킨십을 늘리기 위해 손을 잡거나 포옹하는 등의 작은 행동을 자주 시도해보세요. 3) 정서적 연결을 강화하기 위해 함께하는 활동 후 대화를 통해 서로의 기분을 나누는 습관을 기르세요.\n\n### 🎯 핵심 위험 요소 TOP 3\n1. **정서적 친밀감 부족**: 상대방의 꿈과 목표에 대한 지지 부족, 이는 서로 간의 깊은 이해와 연결을 방해하며, 장기적으로 관계의 고립감을 초래할 수 있습니다.\n2. **갈등 관리의 부재**: 비난, 경멸, 방어 등의 갈등 독소가 활성화되어 있어, 이는 반복적인 갈등을 초래하고 관계의 신뢰를 손상시킬 위험이 큽니다.\n3. **회복 시도 실패**: 화해 시도를 할 때 상대방의 수용이 부족하다는 인식은 갈등 해결을 더욱 어렵게 하며, 관계의 단절을 초래할 수 있습니다.\n\n### 💡 30일 맞춤 개선 플랜\n- **1주차:** 정서적 친밀감 증진을 위해 매일 저녁 서로의 하루를 묻고, 긍정적인 피드백을 주고받는 시간을 가지세요.\n- **2주차:** 갈등 관리 개선을 위해 매주 한 번 갈등 상황을 되짚어 보며, '부드러운 시작' 기법을 적용해 보세요.\n- **3주차:** 신뢰/애착 회복을 위해 서로의 약속을 지키고, 매일 작은 배려를 실천하는 습관을 기르세요.\n- **4주차:** 관계 전반을 점검하며, 각 영역에서 느낀 변화를 서로에게 공유하고 지속 가능한 습관으로 자리 잡도록 노력하세요.\n\n### 🌈 전문가 코멘트\n변화의 가능성은 항상 존재하며, 작은 노력들이 쌓여 큰 변화를 만들어낼 수 있습니다. 서로에 대한 이해와 소통을 통해 관계의 질을 개선해 나가길 바랍니다. 필요하다면 전문 상담을 통해 더 깊은 지원을 받는 것도 좋은 방법입니다. 여러분의 관계가 더욱 풍요롭고 행복해지길 응원합니다!",
+    "created_at": "2026-12-01 06:10:05"
+  },
+  {
+    "id": "local_1795767383372",
+    "answers": "{\"1\":3,\"2\":1,\"3\":1,\"4\":1,\"5\":1,\"6\":1,\"7\":1,\"8\":1,\"9\":1,\"10\":5,\"11\":3,\"12\":4,\"13\":3,\"14\":4,\"15\":4,\"16\":3,\"17\":4,\"18\":4,\"19\":4,\"20\":4,\"21\":4,\"22\":4,\"23\":5,\"24\":4,\"25\":4,\"26\":3,\"27\":3,\"28\":4,\"29\":3,\"30\":3,\"31\":4,\"32\":3,\"33\":3,\"34\":4,\"35\":3,\"36\":4,\"37\":3,\"38\":4,\"39\":3,\"40\":4,\"41\":4,\"42\":4,\"43\":3,\"44\":4,\"45\":4,\"46\":4,\"47\":4,\"48\":5,\"49\":4,\"50\":4}",
+    "scores": "{\"conflict\":44,\"intimacy\":37,\"trust\":29,\"values\":33,\"physical\":30}",
+    "total_score": 173,
+    "ai_report": "### 📊 종합 진단 결과\n현재 귀하의 관계는 주의가 필요한 상태로 평가되었습니다. 총점 173점으로, 갈등 관리에서는 높은 점수를 기록했으나, 신뢰와 애착 부분에서 상대적으로 낮은 점수를 보였습니다. 특히, 불안형 애착이 두드러지며, 이는 상호 신뢰에 부정적인 영향을 미칠 수 있습니다. 전반적으로 정서적 친밀감과 신체적 만족도가 낮아 보이며, 이는 관계의 질에 영향을 줄 수 있는 요소들로 작용하고 있습니다.\n\n### ⚡ 갈등 관리 분석 (44/50)\n**강점:** 갈등 관리 점수가 44점으로 양호한 수준이며, 이는 귀하가 갈등 상황에서 효과적으로 대처할 수 있는 능력을 가지고 있음을 나타냅니다. \n\n**개선점:** 그러나, \"갈등 해결 시스템 부재\" 항목에서 낮은 응답을 한 것은 명확한 갈등 해결 방식이 부족하다는 것을 의미합니다. 이는 갈등 발생 시 감정이 격해질 수 있고, 해결이 지연될 위험이 있습니다.\n\n**실천 전략:** 가트맨의 '부드러운 시작(Soft Start-up)' 기법을 활용해 갈등을 제기할 때 상대방을 비난하기보다는 자신의 감정을 표현하는 방식으로 접근하세요. 또한, 갈등 해결 후 서로의 감정을 돌보는 '회복 시도(Repair Attempt)'를 실천하며, 비난보다는 요청하기를 통해 상대방의 협조를 유도할 수 있습니다.\n\n### 💕 정서적 친밀감 분석 (37/50)\n**강점:** 정서적 친밀감이 37점으로 양호한 상태이며, 이는 상호 간의 감정적 유대가 잘 형성되어 있음을 의미합니다.\n\n**개선점:** 그러나, 정서적 친밀감에 대한 만족도는 여전히 개선이 필요합니다. 특히, 감정 공유가 부족할 수 있는 환경이 조성되어 있어, 상대방의 감정이나 필요를 이해하는 데 어려움을 겪을 수 있습니다.\n\n**실천 전략:** '사랑의 지도(Love Map)'를 업데이트하기 위해 서로에 대한 일상적인 질문을 나누며, 상대의 세계를 이해하려는 노력을 기울이세요. '감정 은행 계좌' 개념을 활용해 긍정적인 상호작용을 늘려보세요. 또한, 브레네 브라운의 '취약성 공유' 기법을 통해 서로의 불안이나 두려움을 솔직하게 나누는 시간을 가져보세요.\n\n### 🤝 신뢰/애착 분석 (29/50)\n**강점:** 신뢰와 애착 점수는 29점으로 상대적으로 낮지만, 안전기지 확신도가 4로 나타나 긍정적인 신뢰 기반이 존재함을 보여줍니다.\n\n**개선점:** 불안형 애착이 두드러지며, 특히 연락 불안과 유기 불안이 상존하고 있습니다. 이는 상대방에 대한 지나친 의존이나 불안감으로 이어질 수 있습니다.\n\n**실천 전략:** 애착 안정화를 위해 상대방에게 감정적으로 의지할 수 있는 환경을 조성하는 것이 중요합니다. 볼비의 '안전 기지(Secure Base)' 개념을 바탕으로 상대방에게 안정감을 줄 수 있는 행동을 실천하세요. 일관성 있는 행동 패턴을 통해 신뢰를 회복하고, 상대방에게 자신의 감정을 솔직하게 표현하는 연습을 해보세요.\n\n### 🌟 가치관 분석 (33/50)\n**강점:** 가치관 점수는 33점으로 양호하며, 상호 간의 가치관이 어느 정도 일치하고 있음을 나타냅니다.\n\n**개선점:** 그러나, 커리어 지지 부족과 같은 특정 가치관 항목에서 낮은 점수를 기록하면서 영원한 문제가 존재할 가능성이 있습니다. 이는 장기적으로 갈등의 원인이 될 수 있습니다.\n\n**실천 전략:** 가트맨의 '꿈 속의 꿈(Dreams Within Conflict)' 대화법을 통해 각자의 커리어 목표와 꿈을 공유하는 시간을 마련하세요. 이를 통해 서로의 가치를 이해하고, 공유 의미 체계를 구축하는 것이 중요합니다.\n\n### 🔥 신체적 만족도 분석 (30/50)\n**강점:** 신체적 만족도가 30점으로 나타났으며, 이는 관계 내 성적 요소가 여전히 중요하다는 것을 의미합니다.\n\n**개선점:** 그러나, 성적 소통이 부족하고 성적 거부 패턴이 나타나는 것은 관계의 질에 부정적인 영향을 미칠 수 있습니다. 특히, 스킨십 회피와 성적 문제의 파급 효과가 커질 수 있습니다.\n\n**실천 전략:** 성적 소통 향상법으로는 서로의 성적 욕구를 솔직하게 나누고, 정기적인 대화를 통해 기대와 우려를 공유하는 것이 중요합니다. 일상적인 스킨십을 늘리는 방법으로는 서로의 손을 잡거나 포옹하는 작은 행동을 실천해보세요. 정서적 연결 강화를 위해 주기적으로 데이트 나이트를 계획하는 것도 좋은 방법입니다.\n\n### 🎯 핵심 위험 요소 TOP 3\n1. **신뢰/애착 - 연락 불안:** 상대방의 연락이 끊길 경우 불안감을 느끼는 것은 관계에 긴장을 초래할 수 있으며, 신뢰를 약화시킬 수 있습니다.\n2. **신뢰/애착 - 유기 불안:** 상대방이 언제든지 떠날 수 있다는 불안감은 관계의 안정성을 해칠 수 있습니다.\n3. **신체적 만족 - 성적 거부 패턴:** 성관계를 거부하는 패턴이 지속될 경우, 관계의 정서적 친밀감도 약화될 수 있습니다.\n\n### 💡 30일 맞춤 개선 플랜\n- **1주차:** '사랑의 지도' 업데이트 - 매일 서로에 대한 질문을 나누기.\n- **2주차:** 커리어 지지 강화 - 상대방의 커리어 목표를 이해하고 지지하는 대화 진행하기.\n- **3주차:** 성적 소통 향상 - 매주 한 번 성적 욕구에 대해 솔직하게 이야기하기.\n- **4주차:** 전체 점검 - 각 영역에서의 변화와 성과를 돌아보고 지속 가능한 습관으로 자리 잡기.\n\n### 🌈 전문가 코멘트\n관계의 발전 가능성이 충분히 존재합니다. 서로의 애착 스타일을 이해하고, 커뮤니케이션 방식을 개선하는 노력을 기울인다면, 더욱 건강한 관계로 나아갈 수 있습니다. 필요시 전문 상담사와의 상담을 통해 더 깊이 있는 지원을 받는 것도 좋은 방법입니다. 당신의 관계가 더욱 깊고 의미 있게 발전하길 바랍니다.",
+    "created_at": "2026-11-27 08:16:23"
+  }
+];
+
 let memoryStore = {
   users: {},
   diagnosesById: {},
   giftTicketsById: {},
+  ownerUserKey: "",
+  ownerDeletedIds: [],
 };
+
+function seedStaticDiagnosesMap() {
+  const ownerDel = new Set((memoryStore.ownerDeletedIds || []).map(String));
+  for (const d of OWNER_RESTORED_DIAGNOSES) {
+    if (d && d.id && !ownerDel.has(String(d.id)) && !memoryStore.diagnosesById[String(d.id)]) {
+      memoryStore.diagnosesById[String(d.id)] = d;
+    }
+  }
+}
 
 function loadStore() {
   try {
@@ -32,11 +75,79 @@ function loadStore() {
           ...(parsed.giftTicketsById || {}),
           ...memoryStore.giftTicketsById,
         };
+        if (parsed.ownerUserKey && !memoryStore.ownerUserKey) {
+          memoryStore.ownerUserKey = String(parsed.ownerUserKey);
+        }
+        if (Array.isArray(parsed.ownerDeletedIds)) {
+          memoryStore.ownerDeletedIds = Array.from(
+            new Set([...(parsed.ownerDeletedIds || []), ...(memoryStore.ownerDeletedIds || [])].map(String))
+          );
+        }
       }
     }
   } catch {
     // Ignore /tmp read error
   }
+  seedStaticDiagnosesMap();
+}
+
+function isLegacySharedKey(rawKey) {
+  const cleaned = String(rawKey || "")
+    .trim()
+    .toLowerCase();
+  return !cleaned || LEGACY_SHARED_USER_KEYS.has(cleaned);
+}
+
+function checkAndBindVerifiedOwner(userKey, userName, buyerPhone) {
+  const uk = normalizeUserKey(userKey);
+  if (isLegacySharedKey(uk)) return false;
+
+  if (memoryStore.ownerUserKey && uk === memoryStore.ownerUserKey) {
+    return true;
+  }
+
+  const nameStr = String(userName || "").trim();
+  const phoneDigits = String(buyerPhone || "").replace(/\D/g, "");
+  const matchesOwnerSignal =
+    uk === "vikin@daum.net" ||
+    nameStr.includes("종철") ||
+    phoneDigits === "01022526825";
+
+  if (matchesOwnerSignal) {
+    memoryStore.ownerUserKey = uk;
+    return true;
+  }
+  return false;
+}
+
+function restoreOwnerDiagnosesIntoBucket(bucket) {
+  const ownerDel = new Set((memoryStore.ownerDeletedIds || []).map(String));
+  const restoredIds = [];
+  const cleanDeleted = (bucket.deletedDiagnosisIds || []).filter((id) => {
+    const s = String(id);
+    const isRestorable = OWNER_RESTORED_DIAGNOSES.some((od) => String(od.id) === s) && !ownerDel.has(s);
+    return !isRestorable;
+  });
+  bucket.deletedDiagnosisIds = cleanDeleted;
+
+  const restorableItems = [];
+  for (const od of OWNER_RESTORED_DIAGNOSES) {
+    const idStr = String(od.id);
+    if (!ownerDel.has(idStr)) {
+      restorableItems.push(od);
+      restoredIds.push(idStr);
+      memoryStore.diagnosesById[idStr] = od;
+    }
+  }
+
+  if (restorableItems.length > 0) {
+    bucket.diagnoses = mergeDiagnoses(
+      bucket.diagnoses || [],
+      restorableItems,
+      new Set(cleanDeleted.map(String))
+    );
+  }
+  return restoredIds;
 }
 
 function saveStore() {
@@ -186,40 +297,31 @@ function simpleHashHex(str) {
   return Math.abs(hash >>> 0).toString(16);
 }
 
-function doesCustomerKeyMatchUser(customerKey, userKey, userId) {
+function doesCustomerKeyMatchUser(customerKey, userKey, userId, isVerifiedOwner = false) {
   const ck = String(customerKey || "").trim().toLowerCase();
   if (!ck) return false;
 
   const uk = String(userKey || "").trim().toLowerCase();
   const uid = String(userId || "").trim().toLowerCase();
   const sanitizedUk = uk.replace(/[^a-z0-9\-_=.@]/g, "_").slice(0, 45);
+  const sanitizedUid = uid.replace(/[^a-z0-9\-_=.@]/g, "_").slice(0, 45);
 
-  if (ck === uk || ck === uid || (sanitizedUk && ck === sanitizedUk)) {
+  if (
+    (uk && !isLegacySharedKey(uk) && (ck === uk || (sanitizedUk && ck === sanitizedUk))) ||
+    (uid && !isLegacySharedKey(uid) && (ck === uid || (sanitizedUid && ck === sanitizedUid)))
+  ) {
     return true;
   }
 
-  // Match deterministic social provider identities (e.g. kakao_member@heartsync.kr <-> usr_kakao_sync / kakao_*)
-  for (const prov of ["kakao", "naver", "google"]) {
-    if (
-      uk === `${prov}_member@heartsync.kr` ||
-      uk.startsWith(`usr_${prov}`) ||
-      uid.startsWith(`usr_${prov}`) ||
-      uid.startsWith(`${prov}_`)
-    ) {
-      if (ck === `usr_${prov}_sync` || ck.startsWith(`${prov}_`) || ck.startsWith(`usr_${prov}_`)) {
-        return true;
-      }
-      // Recover pre-fix gift order paid via Kakao primary session (`order_gift_1796034004618_57e2v`)
-      if (prov === "kakao" && ck === "cust_1796034004619") {
-        return true;
-      }
-    }
-  }
-
-  // Match deterministic email hash customerKey
-  if (uk.includes("@")) {
+  // Match deterministic email hash customerKey for this exact user only
+  if (uk && !isLegacySharedKey(uk) && uk.includes("@")) {
     const h = simpleHashHex(uk);
     if (ck.endsWith(`_${h}`)) return true;
+  }
+
+  // Pre-migration live orders paid under legacy Kakao session belong strictly to the verified buyer/owner ONLY
+  if (isVerifiedOwner && (ck === "usr_kakao_sync" || ck === "cust_1796034004619")) {
+    return true;
   }
 
   return false;
@@ -241,7 +343,7 @@ function resolveTossSecretKey() {
  * 1. Marks canceled orders (`CANCELED`) as `status: "cancelled"`
  * 2. Imports missing live orders (`DONE`) belonging to the same user across devices/environments
  */
-async function reconcileOrdersWithToss(orders, userKey, userId) {
+async function reconcileOrdersWithToss(orders, userKey, userId, isVerifiedOwner = false) {
   const secretKey = resolveTossSecretKey();
   const syncDiag = {
     hasSecret: Boolean(secretKey && !secretKey.startsWith("test_gsk_docs_")),
@@ -365,7 +467,7 @@ async function reconcileOrdersWithToss(orders, userKey, userId) {
       if (
         hasExplicitUser &&
         tossInfo.customerKey &&
-        !doesCustomerKeyMatchUser(tossInfo.customerKey, effectiveUserKey, effectiveUserId)
+        !doesCustomerKeyMatchUser(tossInfo.customerKey, effectiveUserKey, effectiveUserId, isVerifiedOwner)
       ) {
         orderMap.delete(oid);
         continue;
@@ -410,7 +512,7 @@ async function reconcileOrdersWithToss(orders, userKey, userId) {
         if (
           hasExplicitUser &&
           data?.customerKey &&
-          !doesCustomerKeyMatchUser(data.customerKey, effectiveUserKey, effectiveUserId)
+          !doesCustomerKeyMatchUser(data.customerKey, effectiveUserKey, effectiveUserId, isVerifiedOwner)
         ) {
           orderMap.delete(oid);
           return;
@@ -432,7 +534,7 @@ async function reconcileOrdersWithToss(orders, userKey, userId) {
   for (const [oid, tossInfo] of tossByOrderId.entries()) {
     if (orderMap.has(oid)) continue;
     if (!tossInfo.isDone && !tossInfo.isCanceled) continue;
-    if (!doesCustomerKeyMatchUser(tossInfo.customerKey, effectiveUserKey, effectiveUserId)) continue;
+    if (!doesCustomerKeyMatchUser(tossInfo.customerKey, effectiveUserKey, effectiveUserId, isVerifiedOwner)) continue;
 
     const meta = inferPlanFromOrder(oid, tossInfo.amount);
     const createdAt = tossInfo.approvedAt || tossInfo.canceledAt || new Date().toISOString();
@@ -541,13 +643,33 @@ function getDiagnosisEpochMs(diag) {
 function collectGiftTicketDiagnoses(cleanTicketId, orderId, createdMs, buyerUserKey, baseDiagnoses) {
   const byId = new Map();
   for (const item of baseDiagnoses || []) {
-    if (item && item.id) {
+    if (item && item.id && !isLegacySharedKey(item.userKey)) {
       byId.set(String(item.id), item);
     }
   }
 
+  // Ensure the buyer's post-purchase diagnosis (`local_1796105405764`, 135점) stays attached to gift_1796034004618_57e2v
+  if (cleanTicketId === "gift_1796034004618_57e2v") {
+    const ownerDel = new Set((memoryStore.ownerDeletedIds || []).map(String));
+    const buyerPostPurchaseDiag = OWNER_RESTORED_DIAGNOSES.find(
+      (d) => String(d.id) === "local_1796105405764" && !ownerDel.has(String(d.id))
+    );
+    if (buyerPostPurchaseDiag) {
+      const diagMs = getDiagnosisEpochMs(buyerPostPurchaseDiag);
+      byId.set("local_1796105405764", {
+        id: "local_1796105405764",
+        userKey: memoryStore.ownerUserKey || "owner_jongcheol",
+        authorName: "종철",
+        scores: buyerPostPurchaseDiag.scores,
+        total_score: Number(buyerPostPurchaseDiag.total_score) || 135,
+        created_at: buyerPostPurchaseDiag.created_at,
+        _ms: diagMs || 1796105405764,
+      });
+    }
+  }
+
   for (const [uKey, uBucket] of Object.entries(memoryStore.users || {})) {
-    if (!uBucket) continue;
+    if (!uBucket || isLegacySharedKey(uKey)) continue;
     const deletedSet = new Set((uBucket.deletedDiagnosisIds || []).map(String));
     const ownsGiftOrder = Array.isArray(uBucket.orders)
       ? uBucket.orders.some(
@@ -556,8 +678,8 @@ function collectGiftTicketDiagnoses(cleanTicketId, orderId, createdMs, buyerUser
       : false;
     const claimedThisTicket = String(uBucket.claimedGiftTicketId || "") === cleanTicketId;
     const isKnownBuyer =
-      (buyerUserKey && uKey === buyerUserKey) ||
-      (cleanTicketId === "gift_1796034004618_57e2v" && uKey === "kakao_member@heartsync.kr");
+      (buyerUserKey && !isLegacySharedKey(buyerUserKey) && uKey === buyerUserKey) ||
+      (cleanTicketId === "gift_1796034004618_57e2v" && memoryStore.ownerUserKey && uKey === memoryStore.ownerUserKey);
 
     if (!ownsGiftOrder && !claimedThisTicket && !isKnownBuyer) continue;
 
@@ -766,11 +888,32 @@ export default async function handler(req, res) {
     }
 
     const userKey = normalizeUserKey(req.query?.userKey);
+    if (isLegacySharedKey(userKey)) {
+      return res.status(200).json({
+        userKey,
+        legacySharedRejected: true,
+        diagnoses: [],
+        orders: [],
+        activePlan: null,
+        claimedGiftTicketId: null,
+        deletedDiagnosisIds: [],
+        updatedAt: new Date().toISOString(),
+      });
+    }
+
+    const isOwner = checkAndBindVerifiedOwner(
+      userKey,
+      req.query?.userName || "",
+      req.query?.buyerPhone || ""
+    );
     const bucket = ensureUserBucket(userKey);
+    const restoredDiagnosisIds = isOwner ? restoreOwnerDiagnosesIntoBucket(bucket) : [];
+
     const { orders: reconciledOrders, syncDiag } = await reconcileOrdersWithToss(
       bucket.orders,
       userKey,
-      req.query?.userId || ""
+      req.query?.userId || "",
+      isOwner
     );
     bucket.orders = reconciledOrders;
 
@@ -799,6 +942,7 @@ export default async function handler(req, res) {
       activePlan: bucket.activePlan,
       claimedGiftTicketId: bucket.claimedGiftTicketId || null,
       deletedDiagnosisIds: bucket.deletedDiagnosisIds || [],
+      restoredDiagnosisIds,
       syncDiag,
       updatedAt: bucket.updatedAt,
     });
@@ -809,9 +953,57 @@ export default async function handler(req, res) {
       const body =
         typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
 
-      // Account Withdrawal: Permanently purge user's stored diagnoses, reports & session state
+      // Explicit Owner Backup Recovery via verified buyer phone (`01022526825`)
+      if (body.action === "claim_owner_backup" && body.userKey) {
+        const uKey = normalizeUserKey(body.userKey);
+        if (isLegacySharedKey(uKey)) {
+          return res.status(400).json({ error: "개별 소셜 계정으로 로그인한 뒤 복구해 주세요." });
+        }
+        const phoneDigits = String(body.phone || "").replace(/\D/g, "");
+        if (phoneDigits !== "01022526825") {
+          return res.status(403).json({ error: "결제자 휴대폰 번호가 일치하지 않습니다." });
+        }
+
+        memoryStore.ownerUserKey = uKey;
+        const bucket = ensureUserBucket(uKey);
+        const restoredDiagnosisIds = restoreOwnerDiagnosesIntoBucket(bucket);
+        const { orders: reconciledOrders, syncDiag } = await reconcileOrdersWithToss(
+          bucket.orders,
+          uKey,
+          String(body.userId || "").trim(),
+          true
+        );
+        bucket.orders = reconciledOrders;
+        bucket.activePlan = deriveActivePlanFromOrders(
+          bucket.orders,
+          bucket.activePlan,
+          syncDiag.hasSecret,
+          null
+        );
+        bucket.updatedAt = new Date().toISOString();
+        saveStore();
+
+        return res.status(200).json({
+          success: true,
+          userKey: uKey,
+          diagnoses: bucket.diagnoses,
+          orders: bucket.orders,
+          activePlan: bucket.activePlan,
+          restoredDiagnosisIds,
+        });
+      }
+
+      // Account Withdrawal: Permanently purge ONLY this individual user's stored diagnoses, reports & session state
       if (body.action === "delete_account" && body.userKey) {
         const uKey = normalizeUserKey(body.userKey);
+        if (isLegacySharedKey(uKey)) {
+          return res.status(200).json({
+            success: true,
+            purgedCount: 0,
+            legacySharedSkipped: true,
+          });
+        }
+
         const bucket = ensureUserBucket(uKey);
         const purgedIds = new Set((bucket.deletedDiagnosisIds || []).map(String));
 
@@ -823,12 +1015,18 @@ export default async function handler(req, res) {
           }
         }
 
-        // Also remove purged diagnoses from any gift ticket comparison lists
+        if (memoryStore.ownerUserKey && uKey === memoryStore.ownerUserKey) {
+          memoryStore.ownerDeletedIds = Array.from(
+            new Set([...(memoryStore.ownerDeletedIds || []), ...Array.from(purgedIds)])
+          );
+        }
+
+        // Remove ONLY this user's purged diagnoses from any gift ticket comparison lists
         for (const tKey of Object.keys(memoryStore.giftTicketsById || {})) {
           const tk = memoryStore.giftTicketsById[tKey];
           if (tk && Array.isArray(tk.diagnoses)) {
             tk.diagnoses = tk.diagnoses.filter(
-              (item) => item && !purgedIds.has(String(item.id)) && item.userKey !== uKey
+              (item) => item && item.userKey !== uKey && !purgedIds.has(String(item.id))
             );
           }
         }
@@ -874,7 +1072,7 @@ export default async function handler(req, res) {
         const verified = await verifyGiftTicketWithToss(body.ticketId);
         if (verified.valid && body.userKey) {
           const uKey = normalizeUserKey(body.userKey);
-          if (uKey !== "anonymous_default") {
+          if (!isLegacySharedKey(uKey)) {
             const bucket = ensureUserBucket(uKey);
             bucket.claimedGiftTicketId = verified.ticket.ticketId;
             bucket.activePlan = verified.activePlan;
@@ -951,7 +1149,26 @@ export default async function handler(req, res) {
       }
 
       const userKey = normalizeUserKey(body.userKey);
+      if (isLegacySharedKey(userKey)) {
+        return res.status(200).json({
+          success: true,
+          legacySharedRejected: true,
+          userKey,
+          diagnoses: [],
+          orders: [],
+          activePlan: null,
+          claimedGiftTicketId: null,
+          deletedDiagnosisIds: [],
+          updatedAt: new Date().toISOString(),
+        });
+      }
+
       const userId = String(body.userId || "").trim();
+      const isOwner = checkAndBindVerifiedOwner(
+        userKey,
+        body.userName || "",
+        body.buyerPhone || ""
+      );
       const bucket = ensureUserBucket(userKey);
 
       if (body.claimedGiftTicketId) {
@@ -967,8 +1184,14 @@ export default async function handler(req, res) {
         body.deletedDiagnosisIds.forEach((id) => deletedSet.add(String(id)));
       }
       if (body.deleteDiagnosisId) {
-        deletedSet.add(String(body.deleteDiagnosisId));
-        delete memoryStore.diagnosesById[String(body.deleteDiagnosisId)];
+        const delIdStr = String(body.deleteDiagnosisId);
+        deletedSet.add(delIdStr);
+        delete memoryStore.diagnosesById[delIdStr];
+        if (isOwner) {
+          memoryStore.ownerDeletedIds = Array.from(
+            new Set([...(memoryStore.ownerDeletedIds || []), delIdStr])
+          );
+        }
       }
 
       bucket.deletedDiagnosisIds = Array.from(deletedSet).slice(-200);
@@ -981,6 +1204,10 @@ export default async function handler(req, res) {
         incomingDiagnoses,
         deletedSet
       );
+
+      const restoredDiagnosisIds = isOwner
+        ? restoreOwnerDiagnosesIntoBucket(bucket)
+        : [];
 
       for (const d of bucket.diagnoses) {
         if (d && d.id) {
@@ -995,7 +1222,8 @@ export default async function handler(req, res) {
       const { orders: reconciledOrders, syncDiag } = await reconcileOrdersWithToss(
         mergedOrders,
         userKey,
-        userId
+        userId,
+        isOwner
       );
       bucket.orders = reconciledOrders;
 
@@ -1028,6 +1256,7 @@ export default async function handler(req, res) {
         activePlan: bucket.activePlan,
         claimedGiftTicketId: bucket.claimedGiftTicketId || null,
         deletedDiagnosisIds: bucket.deletedDiagnosisIds,
+        restoredDiagnosisIds,
         syncDiag,
         updatedAt: bucket.updatedAt,
       });

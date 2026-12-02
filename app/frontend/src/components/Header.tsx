@@ -4,7 +4,11 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { createClient } from "@metagptx/web-sdk";
 import LoginModal from "./LoginModal";
 import { toast } from "sonner";
-import { clearUserSessionOnLogout } from "@/lib/userSync";
+import {
+  clearUserSessionOnLogout,
+  isLegacySharedIdentity,
+  purgeLegacySharedSessionIfNeeded,
+} from "@/lib/userSync";
 
 const client = createClient();
 
@@ -17,6 +21,7 @@ export default function Header() {
 
   const checkUser = async () => {
     try {
+      purgeLegacySharedSessionIfNeeded();
       const isLoggedOut = localStorage.getItem("isLougOutManual") === "true";
       const token = localStorage.getItem("token");
       if (!token || isLoggedOut) {
@@ -28,9 +33,15 @@ export default function Header() {
       }
       try {
         const res = await client.auth.me();
-        if (res?.data) {
+        if (res?.data && !isLegacySharedIdentity(res.data.email) && !isLegacySharedIdentity(res.data.id)) {
           setUser(res.data);
           localStorage.setItem("user", JSON.stringify(res.data));
+          setLoading(false);
+          return;
+        } else if (res?.data && (isLegacySharedIdentity(res.data.email) || isLegacySharedIdentity(res.data.id))) {
+          localStorage.removeItem("token");
+          localStorage.removeItem("user");
+          setUser(null);
           setLoading(false);
           return;
         }

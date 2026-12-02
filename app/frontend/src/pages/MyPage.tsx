@@ -7,7 +7,17 @@ import LoginModal from "@/components/LoginModal";
 import RelationshipTrendTracker from "@/components/RelationshipTrendTracker";
 import DailyRoutineCard from "@/components/DailyRoutineCard";
 import Footer from "@/components/Footer";
-import { syncUserDataWithCloud, deleteSyncedDiagnosis, getDeletedDiagnosisIds, clearUserSessionOnLogout, clearLocalDiagnosisCache, deleteUserAccountPermanently } from "@/lib/userSync";
+import {
+  syncUserDataWithCloud,
+  deleteSyncedDiagnosis,
+  getDeletedDiagnosisIds,
+  clearUserSessionOnLogout,
+  clearLocalDiagnosisCache,
+  deleteUserAccountPermanently,
+  isLegacySharedIdentity,
+  purgeLegacySharedSessionIfNeeded,
+  claimOwnerBackupByPhone,
+} from "@/lib/userSync";
 
 const client = createClient();
 
@@ -130,6 +140,9 @@ export default function MyPage() {
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [showRestoreBox, setShowRestoreBox] = useState(false);
+  const [restorePhone, setRestorePhone] = useState("");
+  const [isRestoring, setIsRestoring] = useState(false);
 
   const draftAnswersRaw = typeof window !== "undefined" ? localStorage.getItem("heartsync_draft_answers") : null;
   let draftCount = 0;
@@ -150,6 +163,11 @@ export default function MyPage() {
 
   const checkAuth = async () => {
     try {
+      const purgedLegacy = purgeLegacySharedSessionIfNeeded();
+      if (purgedLegacy) {
+        toast.info("개별 계정 보호를 위해 본인 카카오 계정으로 다시 로그인해 주세요.");
+      }
+
       const isLoggedOut = localStorage.getItem("isLougOutManual") === "true";
       const token = localStorage.getItem("token");
 
@@ -171,9 +189,25 @@ export default function MyPage() {
       if (token && !isLoggedOut) {
         try {
           const res = await client.auth.me();
-          if (res?.data) {
+          if (
+            res?.data &&
+            !isLegacySharedIdentity(res.data.email) &&
+            !isLegacySharedIdentity(res.data.id)
+          ) {
             currentUser = res.data;
             localStorage.setItem("user", JSON.stringify(res.data));
+          } else if (
+            res?.data &&
+            (isLegacySharedIdentity(res.data.email) || isLegacySharedIdentity(res.data.id))
+          ) {
+            localStorage.removeItem("token");
+            localStorage.removeItem("user");
+            setUser(null);
+            setOrders([]);
+            setActivePlan(null);
+            setDiagnoses([]);
+            setLoading(false);
+            return;
           }
         } catch {
           // Backend offline
@@ -778,8 +812,8 @@ export default function MyPage() {
           const ticketId = paidGiftOrder?.order_id
             ? String(paidGiftOrder.order_id).replace(/^order_/, "")
             : user
-            ? localStorage.getItem("heartsync_claimed_gift_ticket") || ""
-            : "";
+              ? localStorage.getItem("heartsync_claimed_gift_ticket") || ""
+              : "";
           if (!ticketId) return null;
 
           return (
@@ -990,6 +1024,53 @@ export default function MyPage() {
                 >
                   첫 진단 시작하기
                 </button>
+                {user && (
+                  <div className="mt-5 pt-4 border-t border-gray-100">
+                    {!showRestoreBox ? (
+                      <button
+                        type="button"
+                        onClick={() => setShowRestoreBox(true)}
+                        className="text-[11px] font-semibold text-gray-400 hover:text-pink-600 underline transition-colors"
+                      >
+                        이전에 결제·진단한 기록이 보이지 않나요? (결제자 번호로 복구)
+                      </button>
+                    ) : (
+                      <div className="max-w-xs mx-auto space-y-2 text-left bg-pink-50/50 p-3.5 rounded-xl border border-pink-100">
+                        <p className="text-[11px] font-bold text-gray-800">
+                          결제 시 사용하신 휴대폰 번호 입력
+                        </p>
+                        <div className="flex gap-1.5">
+                          <input
+                            type="tel"
+                            placeholder="010-0000-0000"
+                            value={restorePhone}
+                            onChange={(e) => setRestorePhone(e.target.value)}
+                            className="flex-1 text-xs px-3 py-2 rounded-lg border border-pink-200 bg-white focus:outline-none focus:ring-2 focus:ring-pink-400"
+                          />
+                          <button
+                            type="button"
+                            disabled={isRestoring}
+                            onClick={async () => {
+                              setIsRestoring(true);
+                              const result = await claimOwnerBackupByPhone(restorePhone);
+                              setIsRestoring(false);
+                              if (result.ok) {
+                                toast.success(result.message);
+                                setShowRestoreBox(false);
+                                await checkAuth();
+                              } else {
+                                toast.error(result.message);
+                              }
+                            }}
+                            className="px-3 py-2 rounded-lg bg-pink-500 hover:bg-pink-600 text-white text-xs font-bold whitespace-nowrap disabled:opacity-50"
+                          >
+                            {isRestoring ? "복구 중..." : "복구"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-3">
@@ -1559,8 +1640,8 @@ export default function MyPage() {
                     <div
                       key={log.id}
                       className={`flex items-center gap-3 p-3 rounded-xl border ${isSuccess
-                          ? "bg-green-50/50 border-green-100"
-                          : "bg-red-50/50 border-red-100"
+                        ? "bg-green-50/50 border-green-100"
+                        : "bg-red-50/50 border-red-100"
                         }`}
                     >
                       {/* Status icon */}
