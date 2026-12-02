@@ -66,6 +66,14 @@
       "destination": "https://heartsync-5tbs.onrender.com/api/:match*"
     },
     {
+      "source": "/user-guide.html",
+      "destination": "/user-guide.html"
+    },
+    {
+      "source": "/user-guide.pdf",
+      "destination": "/user-guide.pdf"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

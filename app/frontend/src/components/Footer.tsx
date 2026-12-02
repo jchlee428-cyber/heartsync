@@ -34,6 +34,13 @@ export default function Footer({ className = "" }: FooterProps) {
           <Link to="/about" className="hover:text-gray-900 transition-colors font-medium">
             회사소개
           </Link>
+          <span className="text-gray-300">|</span>
+          <a
+            href="/user-guide.html"
+            className="hover:text-pink-700 transition-colors font-bold text-pink-600 underline underline-offset-4"
+          >
+            📖 초보자 사용설명서
+          </a>
         </div>
 
         {/* ── 2. 의료법 및 심리상담 법적 리스크 방어 (면책 조항 필수) ── */}

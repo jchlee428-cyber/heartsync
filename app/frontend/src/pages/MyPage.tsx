@@ -1776,6 +1776,14 @@ export default function MyPage() {
             새 진단 시작하기
           </button>
 
+          <a
+            href="/user-guide.html"
+            className="w-full flex items-center justify-center gap-2 bg-white border border-pink-200 text-pink-600 hover:bg-pink-50 font-bold text-sm py-3.5 rounded-lg shadow-2xs transition-all"
+          >
+            <FileText className="w-4 h-4" />
+            📖 초보자 모바일 사용 설명서 보기 (PDF 포함)
+          </a>
+
           {/* 회원 탈퇴 경로 (휴대폰 결제 및 통신사 PG 심사 필수 구축 요건) */}
           {user && (
             <div className="pt-4 border-t border-gray-200/70 flex items-center justify-between px-1">

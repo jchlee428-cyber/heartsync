@@ -112,12 +112,21 @@ export default function HeroSection() {
                 무료 진단 시작하기
                 <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
               </button>
-              <button
-                onClick={() => navigate("/pricing")}
-                className="mt-3.5 inline-flex items-center gap-1.5 text-white/90 text-[15px] sm:text-[16px] font-semibold hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-pink-500 rounded-lg px-3 py-1"
-              >
-                요금제 보기 →
-              </button>
+              <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+                <button
+                  onClick={() => navigate("/pricing")}
+                  className="inline-flex items-center gap-1.5 text-white/90 text-[14.5px] sm:text-[15.5px] font-semibold hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-pink-500 rounded-lg px-2.5 py-1"
+                >
+                  요금제 보기 →
+                </button>
+                <span className="text-white/40 text-sm select-none" aria-hidden="true">|</span>
+                <a
+                  href="/user-guide.html"
+                  className="inline-flex items-center gap-1.5 text-yellow-100 hover:text-white text-[14.5px] sm:text-[15.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-pink-500 rounded-lg px-2.5 py-1"
+                >
+                  📖 처음 오셨나요? 사용법 보기
+                </a>
+              </div>
             </div>
           </div>
 
