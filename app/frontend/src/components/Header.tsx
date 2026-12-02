@@ -1,10 +1,9 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, Heart, User as UserIcon, LogIn, LogOut } from "lucide-react";
+import { Heart, User as UserIcon, LogIn, LogOut } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { createClient } from "@metagptx/web-sdk";
 import LoginModal from "./LoginModal";
 import { toast } from "sonner";
-import { goBackOrHome } from "@/lib/navigation";
 import {
   clearUserSessionOnLogout,
   isLegacySharedIdentity,
@@ -91,31 +90,18 @@ export default function Header() {
     <>
       <header className="fixed top-0 left-0 right-0 z-50 bg-white/85 backdrop-blur-md border-b border-pink-100 shadow-[0_2px_12px_rgba(244,63,94,0.04)] hs-safe-top" role="banner">
         <div className="max-w-lg mx-auto flex items-center justify-between px-4 sm:px-5 h-14 sm:h-16">
-          <div className="flex items-center gap-2">
-            {location.pathname !== "/" && (
-              <button
-                type="button"
-                onClick={() => goBackOrHome(navigate)}
-                className="w-9 h-9 rounded-full bg-gray-50 hover:bg-pink-50 border border-gray-200/80 flex items-center justify-center text-gray-700 hover:text-pink-600 active:scale-95 transition-all"
-                aria-label="이전 페이지로 돌아가기"
-                title="뒤로가기"
-              >
-                <ArrowLeft className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
-              </button>
-            )}
-            <button
-              onClick={() => navigate("/")}
-              className="flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500 focus-visible:ring-offset-2 rounded-lg group"
-              aria-label="HeartSync 홈으로 이동"
-            >
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-pink-500 to-rose-400 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
-                <Heart className="w-4 h-4 text-white fill-white" aria-hidden="true" />
-              </div>
-              <span className="text-[18px] sm:text-[21px] font-extrabold text-gray-900 tracking-[-0.03em]">
-                Heart<span className="text-pink-500">Sync</span>
-              </span>
-            </button>
-          </div>
+          <button
+            onClick={() => navigate("/")}
+            className="flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500 focus-visible:ring-offset-2 rounded-lg group"
+            aria-label="HeartSync 홈으로 이동"
+          >
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-pink-500 to-rose-400 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+              <Heart className="w-4 h-4 text-white fill-white" aria-hidden="true" />
+            </div>
+            <span className="text-[19px] sm:text-[21px] font-extrabold text-gray-900 tracking-[-0.03em]">
+              Heart<span className="text-pink-500">Sync</span>
+            </span>
+          </button>
 
           <div className="flex items-center gap-2">
             {location.pathname !== "/promo" && (

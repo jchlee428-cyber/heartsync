@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Heart, Shield, Brain, MessageSquare, FileText, Sparkles, CheckCircle, Users, Clock, Lock, BarChart3, Lightbulb, Target, Zap } from "lucide-react";
+import { ArrowRight, Heart, Shield, Brain, MessageSquare, FileText, Sparkles, CheckCircle, Users, Clock, Lock, BarChart3, Lightbulb, Target, Zap } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
@@ -143,16 +143,7 @@ export default function ServiceDetailPage() {
     <div className="min-h-screen bg-gradient-to-b from-white via-pink-50/20 to-white">
       <Header />
 
-      <div className="max-w-lg mx-auto px-5 pt-20 pb-28">
-        {/* Back Button */}
-        <button
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-2 text-gray-600 text-[14.5px] font-medium mb-6 px-3.5 py-2 rounded-lg bg-white shadow-sm border border-gray-200 hover:bg-gray-50 hover:text-gray-900 transition-all active:scale-95"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          이전 페이지로
-        </button>
-
+      <div className="max-w-lg mx-auto px-5 pt-24 pb-28">
         {/* Hero Section */}
         <div className="relative rounded-2xl overflow-hidden mb-10 shadow-xl">
           <img

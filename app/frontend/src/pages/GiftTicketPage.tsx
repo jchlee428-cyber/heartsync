@@ -4,7 +4,6 @@ import {
   Heart,
   Sparkles,
   Gift,
-  ArrowLeft,
   ArrowRight,
   Share2,
   Copy,
@@ -25,7 +24,6 @@ import Footer from "@/components/Footer";
 import BottomNav from "@/components/BottomNav";
 import { getCurrentUserKey, syncUserDataWithCloud } from "@/lib/userSync";
 import { shareViaKakaoTalk } from "@/lib/kakaoShare";
-import { goBackOrHome } from "@/lib/navigation";
 
 interface GiftTicketData {
   ticketId: string;
@@ -371,15 +369,6 @@ export default function GiftTicketPage() {
       <Header />
 
       <main className="max-w-md mx-auto px-5 pt-20">
-        <button
-          type="button"
-          onClick={() => goBackOrHome(navigate)}
-          className="inline-flex items-center gap-1.5 text-gray-600 text-xs font-semibold mb-4 px-3 py-1.5 rounded-xl bg-white/90 shadow-xs border border-pink-100 hover:bg-pink-50 hover:text-pink-700 transition-all active:scale-95"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          이전으로
-        </button>
-
         {/* Celebration Header */}
         <div className="text-center mb-6">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-pink-100 text-pink-700 text-xs font-black mb-3 shadow-xs">

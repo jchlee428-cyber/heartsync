@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, CreditCard, Receipt, Crown, ShieldCheck, Clock, ChevronRight, AlertCircle } from "lucide-react";
+import { CreditCard, Receipt, Crown, ShieldCheck, Clock, ChevronRight, AlertCircle } from "lucide-react";
 import { createClient } from "@metagptx/web-sdk";
 import { toast } from "sonner";
 import Header from "@/components/Header";
@@ -258,14 +258,7 @@ export default function PaymentHistoryPage() {
     return (
       <div className="min-h-screen bg-gradient-to-b from-white via-pink-50/30 to-white">
         <Header />
-        <div className="max-w-lg mx-auto px-5 pt-20 pb-28">
-          <button
-            onClick={() => navigate(-1)}
-            className="inline-flex items-center gap-2 text-gray-600 text-[14.5px] font-medium mb-6 px-3.5 py-2 rounded-lg bg-white shadow-sm border border-gray-200 hover:bg-gray-50 hover:text-gray-800 transition-all active:scale-95"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            돌아가기
-          </button>
+        <div className="max-w-lg mx-auto px-5 pt-24 pb-28">
           <div className="text-center mb-7">
             <h1 className="hs-section-title font-extrabold text-gray-900 mb-1.5">결제 내역</h1>
             <p className="hs-subtext text-gray-500">나의 결제 및 구독 현황을 확인하세요</p>
@@ -293,16 +286,7 @@ export default function PaymentHistoryPage() {
     <div className="min-h-screen bg-gradient-to-b from-white via-pink-50/30 to-white">
       <Header />
 
-      <div className="max-w-lg mx-auto px-5 pt-20 pb-28">
-        {/* Back Button */}
-        <button
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-2 text-gray-600 text-[14.5px] font-medium mb-6 px-3.5 py-2 rounded-lg bg-white shadow-sm border border-gray-200 hover:bg-gray-50 hover:text-gray-800 transition-all active:scale-95"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          돌아가기
-        </button>
-
+      <div className="max-w-lg mx-auto px-5 pt-24 pb-28">
         {/* Page Title */}
         <div className="text-center mb-7">
           <h1 className="hs-section-title font-extrabold text-gray-900 mb-1.5">결제 내역</h1>

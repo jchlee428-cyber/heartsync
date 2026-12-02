@@ -1,14 +1,13 @@
 import { useEffect, useState, useRef } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { createClient } from "@metagptx/web-sdk";
-import { CheckCircle, XCircle, Loader2, ArrowLeft, ArrowRight, Home, Sparkles, Gift, Copy, Check, MessageCircle, CreditCard } from "lucide-react";
+import { CheckCircle, XCircle, Loader2, ArrowRight, Home, Sparkles, Gift, Copy, Check, MessageCircle, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import Footer from "@/components/Footer";
 import { getPlanTier, normalizeUpgradeOrders, PLAN_BASE_PRICES } from "@/lib/planUpgrade";
 import { getCurrentUserKey, syncUserDataWithCloud } from "@/lib/userSync";
-import { goBackOrHome } from "@/lib/navigation";
 
 const client = createClient();
 
@@ -371,16 +370,6 @@ export default function PaymentSuccessPage() {
       <Header />
 
       <div className="max-w-lg mx-auto px-5 pt-20 pb-28 text-center">
-        <div className="text-left mb-4">
-          <button
-            type="button"
-            onClick={() => goBackOrHome(navigate)}
-            className="inline-flex items-center gap-1.5 text-gray-600 text-xs font-semibold px-3 py-1.5 rounded-xl bg-white shadow-xs border border-gray-200 hover:bg-gray-50 transition-all active:scale-95"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            이전으로
-          </button>
-        </div>
         {status === "loading" && (
           <div className="space-y-4">
             <Loader2 className="w-16 h-16 text-pink-500 animate-spin mx-auto" />

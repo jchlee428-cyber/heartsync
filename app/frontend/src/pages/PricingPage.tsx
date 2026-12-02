@@ -5,7 +5,6 @@ import {
   Crown,
   Sparkles,
   Zap,
-  ArrowLeft,
   Shield,
   Star,
   AlertCircle,
@@ -519,16 +518,7 @@ export default function PricingPage() {
     <div className="min-h-screen bg-gradient-to-b from-white via-pink-50/40 to-white">
       <Header />
 
-      <div className="max-w-xl mx-auto px-5 pt-6 pb-28">
-        {/* Back */}
-        <button
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-2 text-gray-500 text-sm font-medium mb-5 px-3 py-2 rounded-xl bg-white shadow-sm border border-gray-100 hover:bg-gray-50 hover:text-gray-700 transition-all active:scale-95"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          이전 페이지로 돌아가기
-        </button>
-
+      <div className="max-w-xl mx-auto px-5 pt-20 pb-28">
         {/* Test Mode Banner */}
         {isTestMode && paymentProvider === "toss" && (
           <div className="bg-amber-50/90 border border-amber-200 rounded-2xl p-4 mb-6 shadow-sm">

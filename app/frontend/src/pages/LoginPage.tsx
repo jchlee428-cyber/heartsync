@@ -1,10 +1,9 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Heart, ArrowLeft, Loader2, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { Heart, Loader2, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
-import { goBackOrHome } from "@/lib/navigation";
 import {
   clearLocalDiagnosisCache,
   getDeterministicUserIdentity,
@@ -163,15 +162,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-gradient-to-b from-white via-pink-50/40 to-white flex flex-col justify-between">
       <Header />
 
-      <main className="max-w-md w-full mx-auto px-5 pt-20 pb-28">
-        <button
-          onClick={() => goBackOrHome(navigate)}
-          className="inline-flex items-center gap-2 text-gray-500 text-sm font-medium mb-6 px-3 py-2 rounded-xl bg-white shadow-sm border border-gray-100 hover:bg-gray-50 transition-all"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          이전으로
-        </button>
-
+      <main className="max-w-md w-full mx-auto px-5 pt-24 pb-28">
         <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-pink-100">
           <div className="text-center mb-6">
             <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-400 flex items-center justify-center mx-auto mb-3 shadow-md shadow-pink-200">
@@ -205,9 +196,8 @@ export default function LoginPage() {
             <button
               onClick={handleKakaoClick}
               disabled={!!loadingProvider}
-              className={`w-full relative flex items-center justify-center gap-2.5 py-4 px-4 rounded-2xl font-black text-[15px] bg-[#FEE500] hover:bg-[#FADA0A] text-[#191919] transition-all duration-200 shadow-sm active:scale-98 disabled:opacity-50 ${
-                lastLogin.provider === "kakao" ? "ring-2 ring-pink-500 ring-offset-2" : ""
-              }`}
+              className={`w-full relative flex items-center justify-center gap-2.5 py-4 px-4 rounded-2xl font-black text-[15px] bg-[#FEE500] hover:bg-[#FADA0A] text-[#191919] transition-all duration-200 shadow-sm active:scale-98 disabled:opacity-50 ${lastLogin.provider === "kakao" ? "ring-2 ring-pink-500 ring-offset-2" : ""
+                }`}
             >
               {loadingProvider === "kakao" ? (
                 <Loader2 className="w-5 h-5 animate-spin text-[#191919]" />
@@ -244,9 +234,8 @@ export default function LoginPage() {
                   setSocialName("");
                 }}
                 disabled={!!loadingProvider}
-                className={`w-full relative flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-2xl font-bold text-[15px] bg-[#03C75A] hover:bg-[#02B350] text-white transition-all duration-200 shadow-sm active:scale-98 disabled:opacity-50 ${
-                  lastLogin.provider === "naver" ? "ring-2 ring-emerald-500 ring-offset-2" : ""
-                }`}
+                className={`w-full relative flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-2xl font-bold text-[15px] bg-[#03C75A] hover:bg-[#02B350] text-white transition-all duration-200 shadow-sm active:scale-98 disabled:opacity-50 ${lastLogin.provider === "naver" ? "ring-2 ring-emerald-500 ring-offset-2" : ""
+                  }`}
               >
                 {loadingProvider === "naver" ? (
                   <Loader2 className="w-5 h-5 animate-spin text-white" />
@@ -312,9 +301,8 @@ export default function LoginPage() {
                   setSocialName("");
                 }}
                 disabled={!!loadingProvider}
-                className={`w-full relative flex items-center justify-center gap-2.5 py-3 px-4 rounded-2xl font-bold text-[14px] bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 transition-all duration-200 shadow-xs active:scale-98 disabled:opacity-50 ${
-                  lastLogin.provider === "google" ? "ring-2 ring-blue-500 ring-offset-2" : ""
-                }`}
+                className={`w-full relative flex items-center justify-center gap-2.5 py-3 px-4 rounded-2xl font-bold text-[14px] bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 transition-all duration-200 shadow-xs active:scale-98 disabled:opacity-50 ${lastLogin.provider === "google" ? "ring-2 ring-blue-500 ring-offset-2" : ""
+                  }`}
               >
                 {loadingProvider === "google" ? (
                   <Loader2 className="w-5 h-5 animate-spin text-gray-500" />

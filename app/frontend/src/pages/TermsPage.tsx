@@ -1,13 +1,10 @@
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft, FileText } from "lucide-react";
+import { FileText } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import Footer from "@/components/Footer";
 
 export default function TermsPage() {
-  const navigate = useNavigate();
-
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
@@ -15,15 +12,7 @@ export default function TermsPage() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-white via-pink-50/30 to-white">
       <Header />
-      <div className="max-w-lg mx-auto px-5 pt-20 pb-28">
-        <button
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-2 text-gray-600 text-[14.5px] font-medium mb-6 px-3.5 py-2 rounded-lg bg-white shadow-sm border border-gray-200 hover:bg-gray-50 hover:text-gray-800 transition-all active:scale-95"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          돌아가기
-        </button>
-
+      <div className="max-w-lg mx-auto px-5 pt-24 pb-28">
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-pink-50 mb-3">
             <FileText className="w-6 h-6 text-pink-500" />
