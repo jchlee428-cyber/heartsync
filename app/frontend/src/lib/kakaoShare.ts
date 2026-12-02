@@ -49,25 +49,37 @@ function loadKakaoSdkScript(): Promise<void> {
   });
 }
 
-async function ensureKakaoInitialized(): Promise<boolean> {
-  if (typeof window === "undefined") return false;
-  if (!window.Kakao) {
-    await loadKakaoSdkScript();
-  }
-  if (!window.Kakao) return false;
-
+function tryInitKakaoSync(): boolean {
+  if (typeof window === "undefined" || !window.Kakao) return false;
   const jsKey = getKakaoJsKey();
   if (!jsKey) return false;
-
   try {
     if (!window.Kakao.isInitialized()) {
       window.Kakao.init(jsKey);
     }
     return window.Kakao.isInitialized() && Boolean(window.Kakao.Share);
   } catch (err) {
-    console.warn("[KakaoShare] Failed to initialize Kakao SDK:", err);
+    console.warn("[KakaoShare] Sync init failed:", err);
     return false;
   }
+}
+
+async function ensureKakaoInitialized(): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  if (tryInitKakaoSync()) return true;
+  if (!window.Kakao) {
+    await loadKakaoSdkScript();
+  }
+  return tryInitKakaoSync();
+}
+
+export function preloadKakaoSdk(): void {
+  if (typeof window === "undefined") return;
+  void ensureKakaoInitialized();
+}
+
+if (typeof window !== "undefined") {
+  void ensureKakaoInitialized();
 }
 
 export interface KakaoSharePayload {
@@ -91,30 +103,44 @@ export async function shareViaKakaoTalk({
   buttonTitle = "자세히 보기",
   imageUrl = DEFAULT_SHARE_IMAGE,
 }: KakaoSharePayload): Promise<void> {
-  // 1. Official KakaoTalk Share SDK (works directly on PC & Mobile)
-  if ((await ensureKakaoInitialized()) && window.Kakao?.Share) {
-    try {
-      window.Kakao.Share.sendDefault({
-        objectType: "feed",
-        content: {
-          title,
-          description,
-          imageUrl,
+  const sendKakaoFeed = () => {
+    window.Kakao!.Share!.sendDefault({
+      objectType: "feed",
+      content: {
+        title,
+        description,
+        imageUrl,
+        link: {
+          mobileWebUrl: url,
+          webUrl: url,
+        },
+      },
+      buttons: [
+        {
+          title: buttonTitle,
           link: {
             mobileWebUrl: url,
             webUrl: url,
           },
         },
-        buttons: [
-          {
-            title: buttonTitle,
-            link: {
-              mobileWebUrl: url,
-              webUrl: url,
-            },
-          },
-        ],
-      });
+      ],
+    });
+  };
+
+  // 1a. Synchronous path when SDK is already loaded (preserves browser user-gesture activation on PC/Mobile)
+  if (tryInitKakaoSync() && window.Kakao?.Share) {
+    try {
+      sendKakaoFeed();
+      return;
+    } catch (err) {
+      console.warn("[KakaoShare] Sync sendDefault failed, retrying:", err);
+    }
+  }
+
+  // 1b. Async load & init if SDK script was not yet loaded
+  if ((await ensureKakaoInitialized()) && window.Kakao?.Share) {
+    try {
+      sendKakaoFeed();
       return;
     } catch (err) {
       console.warn("[KakaoShare] sendDefault failed, using fallback:", err);

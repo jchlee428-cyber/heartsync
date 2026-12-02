@@ -35,6 +35,7 @@ import {
   FEEDBACK_TAG_LABELS,
   type UserReview,
 } from "@/lib/reviewStore";
+import { shareViaKakaoTalk, preloadKakaoSdk } from "@/lib/kakaoShare";
 
 type TargetPersonaKey = "couple2030" | "crisis" | "married3040";
 
@@ -192,6 +193,7 @@ export default function PromoPage() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    preloadKakaoSdk();
     syncServerDiagnosisCount().then((c) => setDiagCount(c));
     syncReviewsFromServer().then((serverRevs) => {
       setReviews(getCombinedReviews(serverRevs).allReviews);
@@ -226,30 +228,25 @@ export default function PromoPage() {
 
   const handleSharePromo = async () => {
     const shareUrl = `${window.location.origin}/promo`;
-    const shareText =
-      "💕 [HeartSync] 우리 커플은 왜 사소한 말투로 싸울까? 30초 만에 보는 우리 관계 신호등 & AI 속마음 번역기";
+    const shareTitle = "💕 [HeartSync] 자기야, 우리 이거 같이 해보자!";
+    const shareDesc =
+      "우리 커플은 왜 사소한 말투로 싸울까? 3분 만에 보는 우리 관계 신호등 & AI 속마음 번역기! 함께 참여해서 두 사람의 결과를 나란히 비교해 보세요.";
 
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: "HeartSync 커플·부부 관계 진단",
-          text: shareText,
-          url: shareUrl,
-        });
-        return;
-      } catch {
-        // Fallback to clipboard
-      }
-    }
+    // Copy invite link in the background as a convenient backup
+    navigator.clipboard
+      ?.writeText(`${shareTitle}\n${shareDesc}\n${shareUrl}`)
+      .then(() => {
+        setCopiedLink(true);
+        setTimeout(() => setCopiedLink(false), 2500);
+      })
+      .catch(() => {});
 
-    try {
-      await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
-      setCopiedLink(true);
-      toast.success("파트너 초대 링크가 복사되었습니다! 카카오톡에 붙여넣어 보세요.");
-      setTimeout(() => setCopiedLink(false), 2500);
-    } catch {
-      toast.info(`링크 주소: ${shareUrl}`);
-    }
+    await shareViaKakaoTalk({
+      title: shareTitle,
+      description: shareDesc,
+      url: shareUrl,
+      buttonTitle: "우리 커플 진단 함께 해보기",
+    });
   };
 
   const handleCopyScript = async (text: string) => {
@@ -281,11 +278,10 @@ export default function PromoPage() {
               <button
                 key={key}
                 onClick={() => setPersona(key)}
-                className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                  isSelected
+                className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${isSelected
                     ? "bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow-sm"
                     : "text-gray-600 hover:bg-pink-50/60"
-                }`}
+                  }`}
               >
                 {PERSONA_CONTENT[key].tabLabel}
               </button>
@@ -393,26 +389,23 @@ export default function PromoPage() {
                 <button
                   key={item.id}
                   onClick={() => togglePainPoint(item.id)}
-                  className={`text-left p-4 rounded-2xl border-2 transition-all flex items-start gap-3 ${
-                    isChecked
+                  className={`text-left p-4 rounded-2xl border-2 transition-all flex items-start gap-3 ${isChecked
                       ? "border-pink-500 bg-pink-50/50 shadow-xs"
                       : "border-gray-100 bg-gray-50/50 hover:border-pink-200"
-                  }`}
+                    }`}
                 >
                   <div
-                    className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5 ${
-                      isChecked
+                    className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5 ${isChecked
                         ? "bg-pink-500 text-white"
                         : "bg-white border border-gray-300"
-                    }`}
+                      }`}
                   >
                     {isChecked && <Check className="w-3.5 h-3.5" />}
                   </div>
                   <div className="flex-1">
                     <p
-                      className={`text-xs sm:text-sm font-bold leading-snug ${
-                        isChecked ? "text-gray-900" : "text-gray-600"
-                      }`}
+                      className={`text-xs sm:text-sm font-bold leading-snug ${isChecked ? "text-gray-900" : "text-gray-600"
+                        }`}
                     >
                       {item.text}
                     </p>
@@ -487,11 +480,10 @@ export default function PromoPage() {
                       setMyStyle(opt);
                       setShowMiniResult(true);
                     }}
-                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                      myStyle === opt
+                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition-all ${myStyle === opt
                         ? "bg-pink-500 text-white"
                         : "bg-white/5 text-gray-300 hover:bg-white/15"
-                    }`}
+                      }`}
                   >
                     {opt}
                   </button>
@@ -517,11 +509,10 @@ export default function PromoPage() {
                       setPartnerStyle(opt);
                       setShowMiniResult(true);
                     }}
-                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                      partnerStyle === opt
+                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition-all ${partnerStyle === opt
                         ? "bg-pink-500 text-white"
                         : "bg-white/5 text-gray-300 hover:bg-white/15"
-                    }`}
+                      }`}
                   >
                     {opt}
                   </button>
@@ -547,11 +538,10 @@ export default function PromoPage() {
                       setCoreWorry(opt);
                       setShowMiniResult(true);
                     }}
-                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition-all ${
-                      coreWorry === opt
+                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition-all ${coreWorry === opt
                         ? "bg-pink-500 text-white"
                         : "bg-white/5 text-gray-300 hover:bg-white/15"
-                    }`}
+                      }`}
                   >
                     {opt}
                   </button>
@@ -650,11 +640,10 @@ export default function PromoPage() {
             <button
               key={c.id}
               onClick={() => setActiveCaseIdx(idx)}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                activeCaseIdx === idx
+              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeCaseIdx === idx
                   ? "bg-indigo-600 text-white shadow-sm"
                   : "bg-white text-gray-600 border border-gray-200 hover:bg-gray-50"
-              }`}
+                }`}
             >
               {c.label}
             </button>
