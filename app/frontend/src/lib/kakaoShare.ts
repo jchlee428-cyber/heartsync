@@ -8,6 +8,25 @@ declare global {
       Share?: {
         sendDefault: (options: Record<string, any>) => void;
       };
+      Channel?: {
+        addChannel: (options: { channelPublicId: string }) => void;
+        chat: (options: { channelPublicId: string }) => void;
+        createAddChannelButton: (options: {
+          container: string | HTMLElement;
+          channelPublicId: string;
+          size?: "small" | "large";
+          supportMultipleDensities?: boolean;
+        }) => void;
+        createChatButton?: (options: {
+          container: string | HTMLElement;
+          channelPublicId: string;
+          title?: "consult" | "question";
+          size?: "small" | "large";
+          color?: "yellow" | "mono";
+          shape?: "pc" | "mobile";
+          supportMultipleDensities?: boolean;
+        }) => void;
+      };
     };
   }
 }
@@ -16,6 +35,12 @@ const DEFAULT_SHARE_IMAGE =
   "https://www.heartsync.kr/og-image.png";
 const DEFAULT_KAKAO_JS_KEY = "fc4dbfdec9c4cc8cc4bc5e305d19d514";
 const KAKAO_SDK_URL = "https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js";
+
+export const KAKAO_CHANNEL_PUBLIC_ID = "_VxgxkSn";
+export const KAKAO_CHANNEL_SEARCH_ID = "레드뱅크";
+export const KAKAO_CHANNEL_URL = `https://pf.kakao.com/${KAKAO_CHANNEL_PUBLIC_ID}`;
+export const KAKAO_CHANNEL_HTTP_URL = `http://pf.kakao.com/${KAKAO_CHANNEL_PUBLIC_ID}`;
+export const KAKAO_CHANNEL_CHAT_URL = `https://pf.kakao.com/${KAKAO_CHANNEL_PUBLIC_ID}/chat`;
 
 function getKakaoJsKey(): string {
   return String(
@@ -192,4 +217,96 @@ export async function shareViaKakaoTalk({
   toast.success("공유 내용과 링크가 복사되었습니다! 💬", {
     description: "카카오톡 대화방에 붙여넣기(Ctrl+V) 하시면 바로 전송됩니다.",
   });
+}
+
+/**
+ * Official Kakao JS SDK v2 `Kakao.Channel.addChannel`
+ * Ref: https://developers.kakao.com/docs/ko/kakaotalk-channel/js#add-channel
+ */
+export async function addKakaoChannel(
+  channelPublicId: string = KAKAO_CHANNEL_PUBLIC_ID
+): Promise<void> {
+  if (tryInitKakaoSync() && window.Kakao?.Channel?.addChannel) {
+    try {
+      window.Kakao.Channel.addChannel({ channelPublicId });
+      return;
+    } catch (err) {
+      console.warn("[KakaoChannel] Sync addChannel failed, retrying:", err);
+    }
+  }
+
+  if ((await ensureKakaoInitialized()) && window.Kakao?.Channel?.addChannel) {
+    try {
+      window.Kakao.Channel.addChannel({ channelPublicId });
+      return;
+    } catch (err) {
+      console.warn("[KakaoChannel] addChannel failed, using URL fallback:", err);
+    }
+  }
+
+  window.open(
+    `https://pf.kakao.com/${channelPublicId}/friend`,
+    "_blank",
+    "noopener,noreferrer"
+  );
+}
+
+/**
+ * Official Kakao JS SDK v2 `Kakao.Channel.chat`
+ */
+export async function openKakaoChannelChat(
+  channelPublicId: string = KAKAO_CHANNEL_PUBLIC_ID
+): Promise<void> {
+  if (tryInitKakaoSync() && window.Kakao?.Channel?.chat) {
+    try {
+      window.Kakao.Channel.chat({ channelPublicId });
+      return;
+    } catch (err) {
+      console.warn("[KakaoChannel] Sync chat failed, retrying:", err);
+    }
+  }
+
+  if ((await ensureKakaoInitialized()) && window.Kakao?.Channel?.chat) {
+    try {
+      window.Kakao.Channel.chat({ channelPublicId });
+      return;
+    } catch (err) {
+      console.warn("[KakaoChannel] chat failed, using URL fallback:", err);
+    }
+  }
+
+  window.open(
+    `https://pf.kakao.com/${channelPublicId}/chat`,
+    "_blank",
+    "noopener,noreferrer"
+  );
+}
+
+/**
+ * Official Kakao JS SDK v2 `Kakao.Channel.createAddChannelButton`
+ * Ref: https://developers.kakao.com/docs/ko/kakaotalk-channel/js#add-channel
+ */
+export async function mountKakaoAddChannelButton(
+  container: HTMLElement,
+  size: "small" | "large" = "small",
+  channelPublicId: string = KAKAO_CHANNEL_PUBLIC_ID
+): Promise<boolean> {
+  if (typeof window === "undefined" || !container) return false;
+  const ready = await ensureKakaoInitialized();
+  if (!ready || !window.Kakao?.Channel?.createAddChannelButton) {
+    return false;
+  }
+  try {
+    container.innerHTML = "";
+    window.Kakao.Channel.createAddChannelButton({
+      container,
+      channelPublicId,
+      size,
+      supportMultipleDensities: true,
+    });
+    return true;
+  } catch (err) {
+    console.warn("[KakaoChannel] createAddChannelButton failed:", err);
+    return false;
+  }
 }

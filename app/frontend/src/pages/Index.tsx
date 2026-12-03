@@ -2,6 +2,7 @@ import Header from "@/components/Header";
 import HeroSection from "@/components/HeroSection";
 import RelationshipSection from "@/components/RelationshipSection";
 import SolutionSection from "@/components/SolutionSection";
+import KakaoChannelSection from "@/components/KakaoChannelSection";
 import BottomNav from "@/components/BottomNav";
 import SkipToContent from "@/components/SkipToContent";
 import Footer from "@/components/Footer";
@@ -15,6 +16,7 @@ export default function Index() {
         <HeroSection />
         <RelationshipSection />
         <SolutionSection />
+        <KakaoChannelSection />
       </main>
 
       {/* PG 심사 승인 요건 준수 Footer */}

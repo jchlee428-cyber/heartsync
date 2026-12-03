@@ -1,4 +1,4 @@
-import { CheckCircle, ShieldCheck, ArrowRight } from "lucide-react";
+import { CheckCircle, ShieldCheck, ArrowRight, MessageCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -6,6 +6,7 @@ import {
   getTotalDiagnosisCount,
   syncServerDiagnosisCount,
 } from "@/lib/diagnosisCounter";
+import { KAKAO_CHANNEL_URL, addKakaoChannel } from "@/lib/kakaoShare";
 
 const HERO_IMAGE = "https://mgx-backend-cdn.metadl.com/generate/images/922264/2026-03-12/455930b8-16a1-4334-8961-f2e16ae2fa9f.png";
 
@@ -86,17 +87,17 @@ export default function HeroSection() {
         <img
           src={HERO_IMAGE}
           alt="커플이 함께 소통하는 따뜻한 일러스트"
-          className="w-full h-[540px] sm:h-[600px] lg:h-[650px] object-cover"
+          className="w-full h-[580px] sm:h-[620px] lg:h-[660px] object-cover"
         />
 
         {/* Content overlay */}
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center px-6 text-center">
           <div className="animate-slide-up max-w-3xl mx-auto">
-            <span className="inline-block px-4 py-1.5 bg-white/20 backdrop-blur-sm rounded-full text-white/95 text-[13px] sm:text-[14px] font-semibold tracking-[-0.01em] mb-5 border border-white/25">
+            <span className="inline-block px-4 py-1.5 bg-white/20 backdrop-blur-sm rounded-full text-white/95 text-[13px] sm:text-[14px] font-semibold tracking-[-0.01em] mb-4 border border-white/25">
               커플을 위한 AI 코칭
             </span>
 
-            <h1 className="hs-hero-title text-white mb-5">
+            <h1 className="hs-hero-title text-white mb-4">
               AI가 커플 관계를
               <br />
               진단하고 개선하는
@@ -127,11 +128,25 @@ export default function HeroSection() {
                   📖 처음 오셨나요? 사용법 보기
                 </a>
               </div>
+              <a
+                href={KAKAO_CHANNEL_URL}
+                onClick={(e) => {
+                  e.preventDefault();
+                  void addKakaoChannel();
+                }}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2.5 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#FEE500] hover:bg-[#FDD800] text-[#191919] text-[13px] sm:text-[13.5px] font-extrabold shadow-md transition-all hover:scale-[1.03] active:scale-[0.98]"
+                aria-label="카카오톡 공식 채널 추가하기"
+              >
+                <MessageCircle className="w-3.5 h-3.5 fill-[#191919]" aria-hidden="true" />
+                <span>카카오톡 채널 추가 (@레드뱅크)</span>
+              </a>
             </div>
           </div>
 
           {/* Feature badges */}
-          <ul className="mt-8 space-y-2.5 animate-fade-in delay-300 list-none" aria-label="주요 특징">
+          <ul className="mt-6 space-y-2 animate-fade-in delay-300 list-none" aria-label="주요 특징">
             <li className="flex items-center gap-2.5 text-white/95 text-[15px] sm:text-[16.5px] font-medium leading-[1.5]">
               <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5 text-green-300 flex-shrink-0" aria-hidden="true" />
               <span>50문항 진단 리포트 무료 제공</span>

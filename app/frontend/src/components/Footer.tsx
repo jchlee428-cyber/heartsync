@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ShieldCheck, Lock, AlertTriangle, Phone, Mail, Building2, MapPin, ExternalLink } from "lucide-react";
+import { ShieldCheck, Lock, AlertTriangle, Phone, Mail, MessageCircle } from "lucide-react";
 import RefundPolicyModal from "./RefundPolicyModal";
+import {
+  KAKAO_CHANNEL_PUBLIC_ID,
+  KAKAO_CHANNEL_SEARCH_ID,
+  KAKAO_CHANNEL_URL,
+  addKakaoChannel,
+} from "@/lib/kakaoShare";
 
 interface FooterProps {
   className?: string;
@@ -40,6 +46,20 @@ export default function Footer({ className = "" }: FooterProps) {
             className="hover:text-pink-700 transition-colors font-bold text-pink-600 underline underline-offset-4"
           >
             📖 초보자 사용설명서
+          </a>
+          <span className="text-gray-300">|</span>
+          <a
+            href={KAKAO_CHANNEL_URL}
+            onClick={(e) => {
+              e.preventDefault();
+              void addKakaoChannel();
+            }}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FEE500] hover:bg-[#FDD800] text-[#191919] text-[12.5px] font-extrabold transition-colors"
+          >
+            <MessageCircle className="w-3.5 h-3.5 fill-[#191919]" aria-hidden="true" />
+            <span>카카오채널 추가</span>
           </a>
         </div>
 
@@ -83,6 +103,15 @@ export default function Footer({ className = "" }: FooterProps) {
               <Mail className="w-3.5 h-3.5 text-pink-500" />
               이메일: vikin@hanmail.net
             </span>
+            <a
+              href={KAKAO_CHANNEL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 text-gray-800 hover:text-pink-600 underline underline-offset-4"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+              <span>카카오톡 채널: @{KAKAO_CHANNEL_SEARCH_ID} (pf.kakao.com/{KAKAO_CHANNEL_PUBLIC_ID})</span>
+            </a>
           </div>
         </div>
 
