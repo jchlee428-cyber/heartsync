@@ -84,7 +84,14 @@
       text-decoration: none;
       cursor: pointer;
       border: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
+
+    .show-xs { display: none; }
 
     .btn-link {
       background: #fdf2f8;
@@ -424,6 +431,20 @@
       .flow-steps { grid-template-columns: 1fr 1fr; }
       .split { grid-template-columns: 1fr; }
       .dual-phones { grid-template-columns: 1fr; }
+      .topbar { padding: 10px 12px; gap: 8px; }
+      .brand { font-size: 15px; gap: 7px; min-width: 0; }
+      .brand-icon { width: 26px; height: 26px; font-size: 13px; border-radius: 8px; flex-shrink: 0; }
+      .brand-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .btn-link, .btn-print { padding: 6px 11px; font-size: 12px; }
+      .cover { padding: 26px 22px; }
+      .cover h1 { font-size: 24px; }
+      .guide-card { padding: 22px 18px; }
+    }
+
+    @media screen and (max-width: 520px) {
+      .hide-xs { display: none; }
+      .show-xs { display: inline; }
+      .btn-print { display: none; }
     }
 
     @media print {
@@ -517,20 +538,20 @@
 </head>
 <body>
   <header class="topbar">
-    <div style="display:flex;align-items:center;gap:10px;">
+    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
       <button
         type="button"
         class="btn-link"
         onclick="if (window.history.length > 1) { window.history.back(); } else { window.location.href = '/'; }"
         aria-label="이전 페이지로 돌아가기"
-      >← 돌아가기</button>
+      >← <span class="hide-xs">돌아가기</span><span class="show-xs">홈</span></button>
       <a class="brand" href="/">
         <span class="brand-icon">♥</span>
-        <span>Heart<em>Sync</em> 사용 설명서</span>
+        <span class="brand-text">Heart<em>Sync</em> <span class="hide-xs">사용 </span>설명서</span>
       </a>
     </div>
     <div class="top-actions">
-      <a class="btn-link" href="/user-guide.pdf" download="HeartSync_초보자_사용설명서.pdf">📥 PDF 파일 받기</a>
+      <a class="btn-link" href="/user-guide.pdf" download="HeartSync_초보자_사용설명서.pdf">📥 PDF<span class="hide-xs"> 파일 받기</span></a>
       <button class="btn-print" onclick="window.print()">🖨️ 인쇄</button>
     </div>
   </header>
@@ -553,7 +574,7 @@
         <div class="flow-item">
           <span class="flow-num">STEP 02</span>
           <span class="flow-title">50문항 정밀 진단</span>
-          <span class="flow-desc">5대 핵심 관계 영역 5~7분 체크</span>
+          <span class="flow-desc">5대 핵심 관계 영역 3~5분 체크</span>
         </div>
         <div class="flow-item">
           <span class="flow-num">STEP 03</span>
@@ -672,7 +693,7 @@
     <section class="guide-card">
       <div class="step-header">
         <span class="step-pill">2단계</span>
-        <h2>50문항 관계 정밀 진단하기 (약 5~7분)</h2>
+        <h2>50문항 관계 정밀 진단하기 (약 3~5분)</h2>
       </div>
       <div class="split">
         <div>

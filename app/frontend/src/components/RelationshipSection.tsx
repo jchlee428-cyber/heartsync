@@ -13,7 +13,8 @@ export default function RelationshipSection() {
         <h2 id="relationship-heading" className="hs-section-title font-extrabold text-gray-900">
           당신의 관계,
           <br />
-          안녕<span className="text-pink-500">하</span> 👋 십니까?
+          <span className="text-pink-500">안녕</span>하십니까?{" "}
+          <span aria-hidden="true">👋</span>
         </h2>
       </div>
 

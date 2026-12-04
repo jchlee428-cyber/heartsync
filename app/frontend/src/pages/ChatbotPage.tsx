@@ -1143,9 +1143,9 @@ export default function ChatbotPage() {
       const trimmedComment = ratingComment.trim();
       const reviewContent =
         trimmedComment ||
-        (ratingTags.length > 0
-          ? `AI 관계 코칭 상담 후기 (${ratingTags.map((t) => FEEDBACK_TAG_LABELS[t] || t).join(", ")})`
-          : "AI 관계 코칭 상담이 관계를 돌아보는 데 큰 도움이 되었습니다.");
+        (selectedTopic
+          ? `${selectedTopic.label} 고민을 AI 코치와 차분히 짚어보면서 서로를 이해하는 대화의 실마리를 찾았습니다.`
+          : "AI 관계 코칭 상담이 관계를 객관적으로 돌아보는 데 큰 도움이 되었습니다.");
 
       await submitUserReview({
         text: reviewContent,
@@ -1161,7 +1161,7 @@ export default function ChatbotPage() {
         tags: ratingTags,
       });
 
-      if (currentSessionId) {
+      if (currentSessionId && import.meta.env.VITE_ENABLE_LEGACY_BACKEND === "true") {
         try {
           const now = new Date().toISOString().slice(0, 19).replace("T", " ");
           await client.entities.chat_ratings.create({
@@ -1196,6 +1196,7 @@ export default function ChatbotPage() {
   }, [currentSessionId, isLoggedIn]);
 
   const checkExistingRating = async (sessionId: number) => {
+    if (import.meta.env.VITE_ENABLE_LEGACY_BACKEND !== "true") return;
     try {
       const res = await client.entities.chat_ratings.query({
         query: { session_id: sessionId },

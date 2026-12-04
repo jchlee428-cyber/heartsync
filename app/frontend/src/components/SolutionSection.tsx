@@ -13,7 +13,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { createClient } from "@metagptx/web-sdk";
 import { toast } from "sonner";
 import {
   UserReview,
@@ -28,8 +27,6 @@ import {
   deleteUserReview,
   syncReviewsFromServer,
 } from "@/lib/reviewStore";
-
-const client = createClient();
 
 const COUPLE_CARE_IMAGE = "https://mgx-backend-cdn.metadl.com/generate/images/922264/2026-03-12/89d25058-e6b2-4faa-8167-301e3f416fe9.png";
 const MARRIAGE_CARE_IMAGE = "https://mgx-backend-cdn.metadl.com/generate/images/922264/2026-03-12/d0d81c95-f324-41c3-9361-82e202c8adb6.png";
@@ -135,54 +132,34 @@ export default function SolutionSection() {
       // Ignore
     }
 
-    refreshReviews();
+    const applyLocalReviews = () => {
+      const current = getCombinedReviews();
+      setAllReviews(current.allReviews);
+      setAvgRating(current.avgRating);
+      setTotalCount(current.totalCount);
+      setMyReviewIds(getMyReviewIds());
+    };
 
-    const handleUpdated = () => refreshReviews();
-    window.addEventListener("heartsync:reviews-updated", handleUpdated);
-    window.addEventListener("storage", handleUpdated);
+    applyLocalReviews();
+    void refreshReviews();
+
+    window.addEventListener("heartsync:reviews-updated", applyLocalReviews);
+    window.addEventListener("storage", applyLocalReviews);
     return () => {
-      window.removeEventListener("heartsync:reviews-updated", handleUpdated);
-      window.removeEventListener("storage", handleUpdated);
+      window.removeEventListener("heartsync:reviews-updated", applyLocalReviews);
+      window.removeEventListener("storage", applyLocalReviews);
     };
   }, []);
 
   const refreshReviews = async () => {
-    // 1. Immediate render from local store + default reviews
     const initial = getCombinedReviews();
     setAllReviews(initial.allReviews);
     setAvgRating(initial.avgRating);
     setTotalCount(initial.totalCount);
     setMyReviewIds(getMyReviewIds());
 
-    // 2. Sync from serverless /api/reviews
     const serverItems = await syncReviewsFromServer();
-
-    // 3. Also try legacy backend chat_ratings if reachable
-    let dbReviews: UserReview[] = [];
-    try {
-      const res = await client.entities.chat_ratings.queryAll({
-        query: {},
-        sort: "-created_at",
-        limit: 50,
-      });
-      const items = res.data?.items || [];
-      dbReviews = items
-        .filter((r: any) => r.comment && r.comment.trim().length > 0 && r.rating >= 3)
-        .slice(0, 20)
-        .map((r: any) => ({
-          id: `db_${r.id}`,
-          text: r.comment.trim(),
-          author: "HeartSync 사용자",
-          rating: r.rating || 5,
-          tags: r.feedback_tags ? r.feedback_tags.split(",").filter(Boolean) : [],
-          isDefault: false,
-          created_at: r.created_at || "",
-        }));
-    } catch {
-      // Backend offline — use serverless & local reviews
-    }
-
-    const combined = getCombinedReviews([...serverItems, ...dbReviews]);
+    const combined = getCombinedReviews(serverItems);
     setAllReviews(combined.allReviews);
     setAvgRating(combined.avgRating);
     setTotalCount(combined.totalCount);
@@ -217,22 +194,6 @@ export default function SolutionSection() {
         rating,
         tags: selectedTags,
       });
-
-      // Best-effort sync to backend chat_ratings if logged in
-      try {
-        const now = new Date().toISOString().slice(0, 19).replace("T", " ");
-        await client.entities.chat_ratings.create({
-          data: {
-            session_id: 0,
-            rating,
-            feedback_tags: selectedTags.join(","),
-            comment: trimmedText,
-            created_at: now,
-          },
-        });
-      } catch {
-        // Non-critical
-      }
 
       toast.success("소중한 실제 사용 후기가 등록되었습니다! 💕");
       setReviewText("");

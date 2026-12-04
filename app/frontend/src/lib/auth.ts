@@ -1,5 +1,5 @@
 import axios, { AxiosInstance } from 'axios';
-import { getAPIBaseURL } from './config';
+import { getAPIBaseURL, isLegacyBackendEnabled } from './config';
 
 class RPApi {
   private client: AxiosInstance;
@@ -17,7 +17,33 @@ class RPApi {
     return getAPIBaseURL();
   }
 
+  private getCachedUser() {
+    if (typeof window === 'undefined') return null;
+    try {
+      const isLoggedOut = localStorage.getItem('isLougOutManual') === 'true';
+      const token = localStorage.getItem('token');
+      if (!token || isLoggedOut) return null;
+      const raw = localStorage.getItem('user');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && parsed.id ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
   async getCurrentUser() {
+    if (typeof window !== 'undefined') {
+      const isLoggedOut = localStorage.getItem('isLougOutManual') === 'true';
+      const token = localStorage.getItem('token');
+      if (!token || isLoggedOut) {
+        return null;
+      }
+      if (!isLegacyBackendEnabled() || token.startsWith('hs_')) {
+        return this.getCachedUser();
+      }
+    }
+
     try {
       const response = await this.client.get(
         `${this.getBaseURL()}/api/v1/auth/me`
@@ -27,19 +53,19 @@ class RPApi {
         return response.data;
       }
       // If response doesn't look like user data (e.g., {"Message": null} from cold start)
-      return null;
+      return this.getCachedUser();
     } catch (error: any) {
       if (error.response?.status === 401) {
         return null;
       }
-      // For 5xx errors or network errors during cold start, return null instead of throwing
+      // For 404/5xx errors or network errors when standalone backend is unavailable, fall back cleanly
       if (
+        error.response?.status === 404 ||
         error.response?.status >= 500 ||
         error.code === 'ECONNREFUSED' ||
         error.code === 'ERR_NETWORK'
       ) {
-        console.warn('Backend not ready, treating as not logged in');
-        return null;
+        return this.getCachedUser();
       }
       throw new Error(
         error.response?.data?.detail || 'Failed to get user info'

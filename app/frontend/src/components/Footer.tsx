@@ -78,15 +78,15 @@ export default function Footer({ className = "" }: FooterProps) {
         <div className="space-y-1.5 text-[12.5px] sm:text-[13px] text-gray-600 leading-[1.7] border-t border-gray-200/60 pt-4">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
             <span className="font-bold text-gray-800">상호명: 주식회사 레드뱅크</span>
-            <span className="text-gray-300">|</span>
+            <span className="hidden sm:inline text-gray-300" aria-hidden="true">|</span>
             <span>대표자: 이종철</span>
-            <span className="text-gray-300">|</span>
+            <span className="hidden sm:inline text-gray-300" aria-hidden="true">|</span>
             <span>개인정보관리책임자: 이종철</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
             <span>사업자등록번호: <strong className="font-semibold text-gray-800 hs-num">132-86-23186</strong></span>
-            <span className="text-gray-300">|</span>
+            <span className="hidden sm:inline text-gray-300" aria-hidden="true">|</span>
             <span>통신판매업신고번호: <strong className="font-semibold text-gray-800">제2016-서울송파-0856호</strong></span>
           </div>
 

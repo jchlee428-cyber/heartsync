@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { loadTossPayments } from "@tosspayments/tosspayments-sdk";
 import TossPaymentModal from "@/components/TossPaymentModal";
 import { isLiveTossKey, resolveTossClientKey } from "@/lib/tossConfig";
+import { isLegacyBackendEnabled } from "@/lib/config";
 import { getCurrentUserKey } from "@/lib/userSync";
 
 interface GiftModalProps {
@@ -123,7 +124,7 @@ export default function GiftModal({
 
       // 2. Initialize Toss Payments (Live or Test Mode)
       let clientKey = resolveTossClientKey();
-      if (!isLiveTossKey(clientKey)) {
+      if (!isLiveTossKey(clientKey) && isLegacyBackendEnabled()) {
         try {
           const statusRes = await fetch("/api/v1/payment/toss-status");
           if (statusRes.ok) {

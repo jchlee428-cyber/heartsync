@@ -6,23 +6,28 @@ let runtimeConfig: {
 // Configuration loading state
 let configLoading = true;
 
-// Detect if running in production (deployed) vs local development
-function isProduction(): boolean {
-  // In production builds, import.meta.env.DEV is false
-  return !import.meta.env.DEV;
+// Whether legacy standalone FastAPI backend (/api/v1/*) is explicitly configured
+export function isLegacyBackendEnabled(): boolean {
+  return Boolean(
+    import.meta.env.VITE_API_BASE_URL ||
+      import.meta.env.VITE_ENABLE_LEGACY_BACKEND === 'true'
+  );
 }
 
 // Default fallback configuration
-// In production (deployed), use relative path (empty string) since frontend and backend share the same domain
-// In development, use localhost:8000 (vite proxy handles /api requests anyway)
+// In production (deployed on Vercel), use relative path (empty string)
 const defaultConfig = {
   API_BASE_URL: '',
 };
 
 // Function to load runtime configuration
 export async function loadRuntimeConfig(): Promise<void> {
+  if (import.meta.env.VITE_ENABLE_RUNTIME_CONFIG !== 'true') {
+    configLoading = false;
+    return;
+  }
   try {
-    // Try to load configuration from a config endpoint
+    // Try to load configuration from a config endpoint when explicitly enabled
     const response = await fetch('/api/config');
     if (response.ok) {
       const contentType = response.headers.get('content-type');

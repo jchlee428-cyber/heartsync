@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Home, ClipboardCheck, MessageCircle, Building2, UserCircle } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { createClient } from "@metagptx/web-sdk";
+import { isLegacyBackendEnabled } from "@/lib/config";
 
 const client = createClient();
 
@@ -26,6 +27,11 @@ export default function BottomNav() {
 
   const fetchUnreadCount = async () => {
     try {
+      if (!isLegacyBackendEnabled()) return;
+      const isLoggedOut = localStorage.getItem("isLougOutManual") === "true";
+      const token = localStorage.getItem("token");
+      if (!token || isLoggedOut || token.startsWith("hs_")) return;
+
       const user = await client.auth.me();
       if (!user?.data) return;
       const res = await client.apiCall.invoke({
@@ -44,9 +50,9 @@ export default function BottomNav() {
     if (location.pathname === "/diagnosis") return "/diagnosis";
     if (location.pathname === "/chatbot") return "/chatbot";
     if (location.pathname === "/about") return "/about";
-    if (location.pathname === "/my") return "/my";
-    if (location.pathname.startsWith("/result")) return "/diagnosis";
-    return "/";
+    if (location.pathname === "/my" || location.pathname === "/mypage") return "/my";
+    if (location.pathname.startsWith("/result") || location.pathname.startsWith("/compare")) return "/diagnosis";
+    return "";
   };
 
   const active = getActive();

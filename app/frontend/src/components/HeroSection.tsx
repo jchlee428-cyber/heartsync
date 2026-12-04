@@ -13,28 +13,29 @@ const HERO_IMAGE = "https://mgx-backend-cdn.metadl.com/generate/images/922264/20
 export default function HeroSection() {
   const navigate = useNavigate();
   const [targetCount, setTargetCount] = useState<number>(() => getTotalDiagnosisCount());
-  const [count, setCount] = useState<number>(BASE_DIAGNOSIS_COUNT);
+  const [count, setCount] = useState<number>(() => getTotalDiagnosisCount());
 
   useEffect(() => {
     let isMounted = true;
 
     const refreshCount = () => {
       if (!isMounted) return;
-      setTargetCount(getTotalDiagnosisCount());
+      setTargetCount((prev) => Math.max(prev, getTotalDiagnosisCount()));
     };
 
     refreshCount();
 
     syncServerDiagnosisCount().then((serverTotal) => {
       if (isMounted && serverTotal >= BASE_DIAGNOSIS_COUNT) {
-        setTargetCount(serverTotal);
+        setTargetCount((prev) => Math.max(prev, serverTotal));
       }
     });
 
     const handleCustomUpdate = (e: Event) => {
       const customEvent = e as CustomEvent<{ totalCount?: number }>;
       if (customEvent.detail?.totalCount) {
-        setTargetCount(customEvent.detail.totalCount);
+        const nextTotal = customEvent.detail.totalCount;
+        setTargetCount((prev) => Math.max(prev, nextTotal));
       } else {
         refreshCount();
       }

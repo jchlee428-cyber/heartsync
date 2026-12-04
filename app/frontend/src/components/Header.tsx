@@ -10,6 +10,7 @@ import {
   isLegacySharedIdentity,
   purgeLegacySharedSessionIfNeeded,
 } from "@/lib/userSync";
+import { isLegacyBackendEnabled } from "@/lib/config";
 
 const client = createClient();
 
@@ -32,23 +33,25 @@ export default function Header() {
         setLoading(false);
         return;
       }
-      try {
-        const res = await client.auth.me();
-        if (res?.data && !isLegacySharedIdentity(res.data.email) && !isLegacySharedIdentity(res.data.id)) {
-          const mergedUser = applyCustomProfileName(res.data);
-          setUser(mergedUser);
-          localStorage.setItem("user", JSON.stringify(mergedUser));
-          setLoading(false);
-          return;
-        } else if (res?.data && (isLegacySharedIdentity(res.data.email) || isLegacySharedIdentity(res.data.id))) {
-          localStorage.removeItem("token");
-          localStorage.removeItem("user");
-          setUser(null);
-          setLoading(false);
-          return;
+      if (isLegacyBackendEnabled() && !token.startsWith("hs_")) {
+        try {
+          const res = await client.auth.me();
+          if (res?.data && !isLegacySharedIdentity(res.data.email) && !isLegacySharedIdentity(res.data.id)) {
+            const mergedUser = applyCustomProfileName(res.data);
+            setUser(mergedUser);
+            localStorage.setItem("user", JSON.stringify(mergedUser));
+            setLoading(false);
+            return;
+          } else if (res?.data && (isLegacySharedIdentity(res.data.email) || isLegacySharedIdentity(res.data.id))) {
+            localStorage.removeItem("token");
+            localStorage.removeItem("user");
+            setUser(null);
+            setLoading(false);
+            return;
+          }
+        } catch {
+          // Backend cold-starting or deploying, use cached user
         }
-      } catch {
-        // Backend cold-starting or deploying, use cached user
       }
       const cached = localStorage.getItem("user");
       if (cached && token && !isLoggedOut) {

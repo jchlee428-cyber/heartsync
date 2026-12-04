@@ -24,7 +24,6 @@ import {
 import { toast } from "sonner";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import BottomNav from "@/components/BottomNav";
 import {
   getTotalDiagnosisCount,
   syncServerDiagnosisCount,
@@ -44,6 +43,7 @@ const PERSONA_CONTENT: Record<
   {
     badge: string;
     tabLabel: string;
+    shortTabLabel: string;
     headline: string;
     highlight: string;
     subcopy: string;
@@ -54,16 +54,18 @@ const PERSONA_CONTENT: Record<
   couple2030: {
     badge: "💑 2030 연인 · 예비부부 인기 1위",
     tabLabel: "💑 2030 연인·예비부부",
+    shortTabLabel: "💑 2030 연인",
     headline: "사랑하는데 왜 사소한 말투로",
     highlight: "매번 똑같이 싸울까요?",
     subcopy:
-      "감정이 아닌 심리학 데이터로 우리 커플의 애착 궁합과 소통 신호등을 3분 만에 번역해 드립니다.",
+      "감정이 아닌 심리학 데이터로 우리 커플의 애착 궁합과 소통 신호등을 3~5분 만에 번역해 드립니다.",
     ctaText: "우리 커플 관계 신호등 무료 확인하기",
     statLabel: "연인 갈등 패턴 정확도 96.4%",
   },
   crisis: {
     badge: "💔 갈등 · 이별 위기 긴급 솔루션",
     tabLabel: "💔 갈등·이별 위기",
+    shortTabLabel: "💔 갈등·위기",
     headline: "헤어지기 전에 딱 한 번만,",
     highlight: "진짜 원인을 데이터로 확인하세요",
     subcopy:
@@ -74,6 +76,7 @@ const PERSONA_CONTENT: Record<
   married3040: {
     badge: "💍 3040 부부 · 권태기 맞춤 케어",
     tabLabel: "💍 3040 부부·권태기",
+    shortTabLabel: "💍 3040 부부",
     headline: "부부 상담 1회 20만 원이 부담스럽다면,",
     highlight: "집에서 밤 11시에도 시작하세요",
     subcopy:
@@ -184,9 +187,12 @@ export default function PromoPage() {
   const [coreWorry, setCoreWorry] = useState<string>("대화가 통하지 않는 답답함");
   const [showMiniResult, setShowMiniResult] = useState(false);
 
-  // Live reviews
+  // Live reviews & rating
   const [reviews, setReviews] = useState<UserReview[]>(
     () => getCombinedReviews().allReviews
+  );
+  const [avgRating, setAvgRating] = useState<number>(
+    () => getCombinedReviews().avgRating
   );
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedScript, setCopiedScript] = useState(false);
@@ -196,7 +202,9 @@ export default function PromoPage() {
     preloadKakaoSdk();
     syncServerDiagnosisCount().then((c) => setDiagCount(c));
     syncReviewsFromServer().then((serverRevs) => {
-      setReviews(getCombinedReviews(serverRevs).allReviews);
+      const combined = getCombinedReviews(serverRevs);
+      setReviews(combined.allReviews);
+      setAvgRating(combined.avgRating);
     });
   }, []);
 
@@ -265,25 +273,26 @@ export default function PromoPage() {
   const miniResult = getMiniTestAnalysis();
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-rose-50/60 via-white to-pink-50/40 pb-28">
+    <div className="min-h-screen bg-gradient-to-b from-rose-50/60 via-white to-pink-50/40 pb-24">
       <Header />
 
       {/* ── SECTION 1: HERO & TARGET PERSONA TABS ── */}
-      <section className="pt-20 pb-12 px-4 sm:px-6 max-w-4xl mx-auto text-center">
+      <section className="pt-20 pb-10 px-4 sm:px-6 max-w-4xl mx-auto text-center">
         {/* Persona Selector Tabs */}
-        <div className="inline-flex flex-wrap items-center justify-center gap-1.5 p-1.5 bg-white/90 backdrop-blur-md rounded-2xl border border-pink-100 shadow-sm mb-6">
+        <div className="grid grid-cols-3 w-full max-w-md sm:max-w-lg mx-auto gap-1 p-1 sm:p-1.5 bg-white/90 backdrop-blur-md rounded-2xl border border-pink-100 shadow-sm mb-5">
           {(Object.keys(PERSONA_CONTENT) as TargetPersonaKey[]).map((key) => {
             const isSelected = persona === key;
             return (
               <button
                 key={key}
                 onClick={() => setPersona(key)}
-                className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${isSelected
+                className={`px-2 sm:px-3.5 py-2 rounded-xl text-[11.5px] sm:text-sm font-bold whitespace-nowrap transition-all ${isSelected
                     ? "bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow-sm"
                     : "text-gray-600 hover:bg-pink-50/60"
                   }`}
               >
-                {PERSONA_CONTENT[key].tabLabel}
+                <span className="sm:hidden">{PERSONA_CONTENT[key].shortTabLabel}</span>
+                <span className="hidden sm:inline">{PERSONA_CONTENT[key].tabLabel}</span>
               </button>
             );
           })}
@@ -291,8 +300,7 @@ export default function PromoPage() {
 
         {/* Live Participation Badge */}
         <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-100/80 text-rose-700 text-xs font-extrabold">
-            <Sparkles className="w-3.5 h-3.5 text-rose-500" />
+          <span className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-rose-100/80 text-rose-700 text-xs font-extrabold">
             {activePersona.badge}
           </span>
           <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
@@ -342,7 +350,7 @@ export default function PromoPage() {
         <div className="grid grid-cols-3 gap-2 sm:gap-4 max-w-2xl mx-auto bg-white/90 rounded-2xl p-4 sm:p-5 border border-pink-100 shadow-xs">
           <div>
             <p className="text-xl sm:text-2xl font-extrabold text-pink-600 hs-num">
-              4.9 / 5.0
+              {avgRating.toFixed(1)} / 5.0
             </p>
             <p className="text-[12.5px] sm:text-[13.5px] text-gray-500 font-medium mt-0.5">
               실제 이용자 만족도
@@ -893,7 +901,7 @@ export default function PromoPage() {
       <Footer />
 
       {/* ── SECTION 8: STICKY CONVERSION BAR ── */}
-      <div className="fixed bottom-14 sm:bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-pink-100 px-4 py-3 shadow-[0_-4px_20px_rgba(244,63,94,0.08)]">
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-pink-100 px-4 py-3 shadow-[0_-4px_20px_rgba(244,63,94,0.08)] hs-safe-bottom">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
           <div className="hidden sm:block">
             <p className="text-xs font-extrabold text-gray-900">
@@ -906,14 +914,14 @@ export default function PromoPage() {
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <button
               onClick={handleSharePromo}
-              className="px-3.5 py-3 rounded-xl border border-pink-200 text-pink-600 font-bold text-xs hover:bg-pink-50 transition-colors flex items-center gap-1.5"
+              className="px-3.5 py-3 rounded-xl border border-pink-200 text-pink-600 font-bold text-xs hover:bg-pink-50 transition-colors flex items-center gap-1.5 whitespace-nowrap"
             >
               <Share2 className="w-3.5 h-3.5" />
               <span>공유</span>
             </button>
             <button
               onClick={() => navigate("/diagnosis")}
-              className="flex-1 sm:flex-initial px-6 py-3 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-xs sm:text-sm shadow-sm flex items-center justify-center gap-1.5"
+              className="flex-1 sm:flex-initial px-5 sm:px-6 py-3 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-xs sm:text-sm shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
               <span>무료로 내 관계 진단 시작하기</span>
               <ArrowRight className="w-4 h-4" />
@@ -921,8 +929,6 @@ export default function PromoPage() {
           </div>
         </div>
       </div>
-
-      <BottomNav />
     </div>
   );
 }

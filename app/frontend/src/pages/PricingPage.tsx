@@ -30,6 +30,7 @@ import TestPaymentModal from "@/components/TestPaymentModal";
 import TossPaymentModal from "@/components/TossPaymentModal";
 import { getPlanUpgradeQuote, resolveLocalActivePlanType } from "@/lib/planUpgrade";
 import { isLiveTossKey, resolveTossClientKey } from "@/lib/tossConfig";
+import { isLegacyBackendEnabled } from "@/lib/config";
 
 const client = createClient();
 
@@ -225,14 +226,16 @@ export default function PricingPage() {
         setUser({ name: "회원", role: "user" });
       }
 
-      try {
-        const res = await client.auth.me();
-        if (res?.data) {
-          setUser(res.data);
-          localStorage.setItem("user", JSON.stringify(res.data));
+      if (isLegacyBackendEnabled() && !token.startsWith("hs_")) {
+        try {
+          const res = await client.auth.me();
+          if (res?.data) {
+            setUser(res.data);
+            localStorage.setItem("user", JSON.stringify(res.data));
+          }
+        } catch {
+          // Backend cold-starting or offline; keep cached session
         }
-      } catch {
-        // Backend cold-starting or offline; keep cached session
       }
 
       fetchCurrentPlan();
@@ -245,6 +248,10 @@ export default function PricingPage() {
     const localLive = isLiveTossKey(resolveTossClientKey());
     if (localLive) {
       setIsTestMode(false);
+    }
+    if (!isLegacyBackendEnabled()) {
+      if (!localLive) setIsTestMode(true);
+      return;
     }
     try {
       const res = await client.apiCall.invoke({
@@ -265,6 +272,10 @@ export default function PricingPage() {
   };
 
   const checkStripeStatus = async () => {
+    if (!isLegacyBackendEnabled()) {
+      setStripeConfigured(false);
+      return;
+    }
     try {
       const res = await client.apiCall.invoke({
         url: "/api/v1/stripe/status",
@@ -282,6 +293,7 @@ export default function PricingPage() {
     if (localResolved !== "free") {
       setCurrentPlan(localResolved);
     }
+    if (!isLegacyBackendEnabled()) return;
 
     try {
       const res = await client.apiCall.invoke({
@@ -333,27 +345,29 @@ export default function PricingPage() {
       let amount = quote.finalPrice;
       let client_key = resolveTossClientKey(serverTossClientKey);
 
-      try {
-        const res = await client.apiCall.invoke({
-          url: "/api/v1/payment/prepare_order",
-          method: "POST",
-          data: {
-            plan_type: planId,
-            diagnosis_id: diagnosisId,
-            previous_plan_type: effectiveCurrentPlan !== "free" ? effectiveCurrentPlan : undefined,
-          },
-        });
-        if (res?.data?.order_id) {
-          order_id = res.data.order_id;
-          order_name = quote.isUpgrade ? quote.orderName : res.data.order_name || order_name;
-          const serverAmount = Number(res.data.amount) || amount;
-          amount = quote.isUpgrade ? Math.min(serverAmount, quote.finalPrice) : serverAmount;
-          if (res.data.client_key) {
-            client_key = resolveTossClientKey(res.data.client_key);
+      if (isLegacyBackendEnabled()) {
+        try {
+          const res = await client.apiCall.invoke({
+            url: "/api/v1/payment/prepare_order",
+            method: "POST",
+            data: {
+              plan_type: planId,
+              diagnosis_id: diagnosisId,
+              previous_plan_type: effectiveCurrentPlan !== "free" ? effectiveCurrentPlan : undefined,
+            },
+          });
+          if (res?.data?.order_id) {
+            order_id = res.data.order_id;
+            order_name = quote.isUpgrade ? quote.orderName : res.data.order_name || order_name;
+            const serverAmount = Number(res.data.amount) || amount;
+            amount = quote.isUpgrade ? Math.min(serverAmount, quote.finalPrice) : serverAmount;
+            if (res.data.client_key) {
+              client_key = resolveTossClientKey(res.data.client_key);
+            }
           }
+        } catch (prepErr) {
+          console.warn("Backend prepare_order fallback activated:", prepErr);
         }
-      } catch (prepErr) {
-        console.warn("Backend prepare_order fallback activated:", prepErr);
       }
 
       // Save pending order metadata in localStorage for confirmation fallback
@@ -518,149 +532,106 @@ export default function PricingPage() {
     <div className="min-h-screen bg-gradient-to-b from-white via-pink-50/40 to-white">
       <Header />
 
-      <div className="max-w-xl mx-auto px-5 pt-20 pb-28">
-        {/* Test Mode Banner */}
-        {isTestMode && paymentProvider === "toss" && (
-          <div className="bg-amber-50/90 border border-amber-200 rounded-2xl p-4 mb-6 shadow-sm">
-            <div className="flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-bold text-amber-900 mb-0.5">🧪 테스트 결제 모드 동작 중</p>
-                <p className="text-xs text-amber-700 leading-relaxed">
-                  현재 개발 테스트 모드입니다. 결제창이 열려도 실제 요금이 청구되지 않는 안전 모드입니다.
-                </p>
+      <div className="max-w-xl lg:max-w-5xl mx-auto px-4 sm:px-5 pt-16 sm:pt-20 pb-28">
+        <div className="max-w-xl mx-auto">
+          {/* Test Mode Banner */}
+          {isTestMode && paymentProvider === "toss" && (
+            <div className="bg-amber-50/90 border border-amber-200 rounded-2xl p-3.5 mb-4 shadow-sm">
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs sm:text-sm font-bold text-amber-900 mb-0.5">🧪 테스트 결제 모드 동작 중</p>
+                  <p className="text-[11px] sm:text-xs text-amber-700 leading-relaxed">
+                    현재 개발 테스트 모드입니다. 결제창이 열려도 실제 요금이 청구되지 않는 안전 모드입니다.
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Current Payment Status Banner */}
-        {currentPlan && currentPlan !== "free" && (
-          <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-green-50 border border-emerald-200 rounded-2xl p-4 mb-6 shadow-sm flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700 font-bold text-lg flex-shrink-0">
-                ✅
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-200">
-                    현재 결제 상태: 결제 완료
-                  </span>
-                  {currentPlan !== "couple_premium" && currentPlan !== "all_care_pass" && (
-                    <span className="text-[10px] font-extrabold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full border border-amber-200">
-                      상위 플랜 차액 업그레이드 가능
+          {/* Current Payment Status Banner */}
+          {currentPlan && currentPlan !== "free" && (
+            <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-green-50 border border-emerald-200 rounded-2xl p-4 mb-5 shadow-sm flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700 font-bold text-lg flex-shrink-0">
+                  ✅
+                </div>
+                <div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-200">
+                      현재 결제 상태: 결제 완료
                     </span>
+                    {currentPlan !== "couple_premium" && currentPlan !== "all_care_pass" && (
+                      <span className="text-[10px] font-extrabold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full border border-amber-200">
+                        상위 플랜 차액 업그레이드 가능
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-sm font-bold text-emerald-950 mt-0.5">
+                    {(plans.find((p) => p.id === currentPlan) || plans[1])?.name || currentPlan} 플랜 정상 이용 중
+                  </p>
+                  {currentPlan !== "couple_premium" && currentPlan !== "all_care_pass" && (
+                    <p className="text-[11px] text-emerald-700 mt-0.5">
+                      💡 상위 플랜 전환 시 이미 결제하신 금액(₩{getPlanUpgradeQuote("couple_premium", currentPlan).creditFormatted})은 100% 차감되어 차액만 결제됩니다.
+                    </p>
                   )}
                 </div>
-                <p className="text-sm font-bold text-emerald-950 mt-0.5">
-                  {(plans.find((p) => p.id === currentPlan) || plans[1])?.name || currentPlan} 플랜 정상 이용 중
-                </p>
-                {currentPlan !== "couple_premium" && currentPlan !== "all_care_pass" && (
-                  <p className="text-[11px] text-emerald-700 mt-0.5">
-                    💡 상위 플랜 전환 시 이미 결제하신 금액(₩{getPlanUpgradeQuote("couple_premium", currentPlan).creditFormatted})은 100% 차감되어 차액만 결제됩니다.
-                  </p>
-                )}
               </div>
+              <button
+                onClick={() => navigate("/payment-history")}
+                className="text-xs text-emerald-700 bg-white border border-emerald-200 hover:bg-emerald-50 font-bold px-3 py-1.5 rounded-xl shadow-2xs flex-shrink-0"
+              >
+                결제 내역
+              </button>
             </div>
+          )}
+
+          {/* Header */}
+          <div className="text-center mb-4 sm:mb-5">
+            <div className="inline-flex items-center gap-1.5 px-3.5 py-1 bg-pink-100/70 text-pink-700 text-[12.5px] font-semibold rounded-full mb-2.5 shadow-xs">
+              <Shield className="w-3.5 h-3.5 text-pink-600" />
+              카카오 · 네이버 · 토스 · Apple Pay 1초 안전결제
+            </div>
+            <h1 className="hs-section-title font-extrabold text-gray-900 mb-1.5">
+              나와 연인을 위한 맞춤 플랜
+            </h1>
+            <p className="text-[13.5px] sm:text-[15px] text-gray-600 max-w-md mx-auto leading-relaxed">
+              심리학 연구 및 AI 관계 코칭으로 서로의 속마음과 관계의 해답을 명쾌하게 찾아보세요.
+            </p>
+          </div>
+
+          {/* ── 탭 전환: 내 진단 결제하기 vs 연인에게 선물하기 ── */}
+          <div className="flex rounded-2xl bg-pink-100/70 p-1 sm:p-1.5 mb-5 border border-pink-200/80 shadow-xs">
             <button
-              onClick={() => navigate("/payment-history")}
-              className="text-xs text-emerald-700 bg-white border border-emerald-200 hover:bg-emerald-50 font-bold px-3 py-1.5 rounded-xl shadow-2xs flex-shrink-0"
+              onClick={() => setActiveTab("self")}
+              className={`flex-1 py-2.5 px-2 rounded-xl text-[13px] sm:text-[14.5px] font-bold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${activeTab === "self"
+                ? "bg-white text-gray-900 shadow-sm"
+                : "text-gray-600 hover:text-gray-900"
+                }`}
             >
-              결제 내역
+              <Zap className="w-4 h-4 text-pink-500 flex-shrink-0" />
+              <span>내 진단 결제하기</span>
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab("gift");
+                setIsGiftModalOpen(true);
+              }}
+              className={`flex-1 py-2.5 px-2 rounded-xl text-[13px] sm:text-[14.5px] font-bold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${activeTab === "gift"
+                ? "bg-white text-pink-600 shadow-sm"
+                : "text-pink-600 hover:text-pink-700"
+                }`}
+            >
+              <Gift className="w-4 h-4 text-pink-500 flex-shrink-0" />
+              <span>
+                연인에게 선물하기<span className="hidden sm:inline"> (100일/1주년)</span>
+              </span>
             </button>
           </div>
-        )}
-
-        {/* Header */}
-        <div className="text-center mb-7">
-          <div className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-pink-100/70 text-pink-700 text-[13px] font-semibold rounded-full mb-3.5 shadow-xs">
-            <Shield className="w-4 h-4 text-pink-600" />
-            1초 간편결제 · 100% 안전 보장
-          </div>
-          <h1 className="hs-section-title font-extrabold text-gray-900 mb-2.5">
-            나와 연인을 위한 맞춤 플랜
-          </h1>
-          <p className="hs-body text-gray-600 max-w-md mx-auto">
-            15년 임상 심리학 연구 및 AI 관계 코칭을 통해<br />
-            서로의 속마음과 관계의 해답을 명쾌하게 찾아보세요.
-          </p>
         </div>
 
-        {/* ── 탭 전환: 내 진단 결제하기 vs 연인에게 선물하기 ── */}
-        <div className="flex rounded-2xl bg-pink-100/70 p-1.5 mb-6 border border-pink-200/80 shadow-xs">
-          <button
-            onClick={() => setActiveTab("self")}
-            className={`flex-1 py-3 rounded-xl text-[13.5px] sm:text-[15px] font-bold transition-all flex items-center justify-center gap-1.5 ${activeTab === "self"
-              ? "bg-white text-gray-900 shadow-sm"
-              : "text-gray-600 hover:text-gray-900"
-              }`}
-          >
-            <Zap className="w-4 h-4 text-pink-500" />
-            <span>내 진단 결제하기</span>
-          </button>
-          <button
-            onClick={() => {
-              setActiveTab("gift");
-              setIsGiftModalOpen(true);
-            }}
-            className={`flex-1 py-3 rounded-xl text-[13.5px] sm:text-[15px] font-bold transition-all flex items-center justify-center gap-1.5 ${activeTab === "gift"
-              ? "bg-white text-pink-600 shadow-sm"
-              : "text-pink-600 hover:text-pink-700"
-              }`}
-          >
-            <Gift className="w-4 h-4 text-pink-500 animate-bounce" />
-            <span>🎁 연인에게 선물하기 (100일/1주년)</span>
-          </button>
-        </div>
-
-
-        {/* ── 2번 개선: 국내 2040 최선호 간편결제 공식 뱃지 배너 ── */}
-        <div className="bg-white rounded-2xl p-4 shadow-sm border border-pink-100/80 mb-6">
-          <div className="flex items-center justify-between mb-2.5">
-            <span className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
-              <CreditCard className="w-4 h-4 text-pink-500" />
-              대한민국 2040 선호 1위 간편결제 지원
-            </span>
-            <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
-              1초 터치 결제
-            </span>
-          </div>
-
-          {/* 간편결제 브랜드 로고 뱃지 그리드 */}
-          <div className="grid grid-cols-5 gap-1.5 text-center">
-            {/* 카카오페이 */}
-            <div className="flex flex-col items-center justify-center p-2 rounded-xl bg-[#FEE500]/15 border border-[#FEE500]/40 transition-all hover:scale-105">
-              <span className="text-[11px] font-black text-[#381E1F]">카카오페이</span>
-              <span className="text-[9px] text-gray-500 font-medium mt-0.5">KakaoPay</span>
-            </div>
-            {/* 네이버페이 */}
-            <div className="flex flex-col items-center justify-center p-2 rounded-xl bg-[#03C75A]/10 border border-[#03C75A]/30 transition-all hover:scale-105">
-              <span className="text-[11px] font-black text-[#03C75A]">네이버페이</span>
-              <span className="text-[9px] text-gray-500 font-medium mt-0.5">NaverPay</span>
-            </div>
-            {/* 토스페이 */}
-            <div className="flex flex-col items-center justify-center p-2 rounded-xl bg-[#0064FF]/10 border border-[#0064FF]/30 transition-all hover:scale-105">
-              <span className="text-[11px] font-black text-[#0064FF]">토스페이</span>
-              <span className="text-[9px] text-gray-500 font-medium mt-0.5">TossPay</span>
-            </div>
-            {/* 애플페이 */}
-            <div className="flex flex-col items-center justify-center p-2 rounded-xl bg-gray-50 border border-gray-200 transition-all hover:scale-105">
-              <span className="text-[11px] font-bold text-gray-900">Apple Pay</span>
-              <span className="text-[9px] text-gray-500 font-medium mt-0.5">애플페이</span>
-            </div>
-            {/* 신용/체크카드 */}
-            <div className="flex flex-col items-center justify-center p-2 rounded-xl bg-gray-50 border border-gray-200 transition-all hover:scale-105">
-              <span className="text-[11px] font-bold text-gray-700">모든 카드</span>
-              <span className="text-[9px] text-gray-500 font-medium mt-0.5">앱카드지원</span>
-            </div>
-          </div>
-          <p className="text-[11px] text-gray-400 mt-2 text-center">
-            * 토스페이먼츠 보안 결제창을 통해 카드번호 입력 없이 앱에서 원클릭으로 결제됩니다.
-          </p>
-        </div>
-
-        {/* ── 4번 개선: 요금제 (플랜 1, 2, 3) 리뉴얼 ── */}
-        <div className="space-y-5">
+        {/* ── 4번 개선: 요금제 (플랜 1, 2, 3) 첫 화면 즉시 가격 확인 & 데스크톱 3열 배치 ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
           {plans.map((plan) => {
             const Icon = plan.icon;
             const quote = getPlanUpgradeQuote(plan.id, currentPlan);
@@ -679,12 +650,11 @@ export default function PricingPage() {
                 {plan.badge && (
                   <div className="absolute -top-3.5 right-5">
                     <span
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-1 text-xs font-extrabold rounded-full shadow-sm ${plan.popular
+                      className={`inline-flex items-center gap-1 px-3.5 py-1 text-xs font-extrabold rounded-full shadow-sm ${plan.popular
                         ? "bg-gradient-to-r from-pink-500 via-rose-500 to-red-500 text-white"
                         : "bg-gradient-to-r from-purple-600 to-pink-600 text-white"
                         }`}
                     >
-                      <Star className="w-3 h-3 fill-current" />
                       {plan.badge}
                     </span>
                   </div>
@@ -950,8 +920,48 @@ export default function PricingPage() {
           })}
         </div>
 
-        {/* ── 1번 개선: 해외 결제(Stripe) 옵션 접이식 토글 ── */}
-        <div className="mt-8 bg-white rounded-2xl p-4 border border-gray-200/70 shadow-xs">
+        <div className="max-w-xl mx-auto">
+          {/* ── 국내 2040 최선호 간편결제 공식 뱃지 배너 ── */}
+          <div className="mt-7 bg-white rounded-2xl p-4 shadow-sm border border-pink-100/80">
+            <div className="flex items-center justify-between mb-2.5">
+              <span className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+                <CreditCard className="w-4 h-4 text-pink-500" />
+                대한민국 2040 선호 1위 간편결제 지원
+              </span>
+              <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
+                1초 터치 결제
+              </span>
+            </div>
+
+            <div className="grid grid-cols-5 gap-1.5 text-center">
+              <div className="flex flex-col items-center justify-center px-1 py-2 rounded-xl bg-[#FEE500]/15 border border-[#FEE500]/40 whitespace-nowrap">
+                <span className="text-[10.5px] sm:text-[11px] font-black text-[#381E1F]">카카오페이</span>
+                <span className="text-[9px] text-gray-500 font-medium mt-0.5">KakaoPay</span>
+              </div>
+              <div className="flex flex-col items-center justify-center px-1 py-2 rounded-xl bg-[#03C75A]/10 border border-[#03C75A]/30 whitespace-nowrap">
+                <span className="text-[10.5px] sm:text-[11px] font-black text-[#03C75A]">네이버페이</span>
+                <span className="text-[9px] text-gray-500 font-medium mt-0.5">NaverPay</span>
+              </div>
+              <div className="flex flex-col items-center justify-center px-1 py-2 rounded-xl bg-[#0064FF]/10 border border-[#0064FF]/30 whitespace-nowrap">
+                <span className="text-[10.5px] sm:text-[11px] font-black text-[#0064FF]">토스페이</span>
+                <span className="text-[9px] text-gray-500 font-medium mt-0.5">TossPay</span>
+              </div>
+              <div className="flex flex-col items-center justify-center px-1 py-2 rounded-xl bg-gray-50 border border-gray-200 whitespace-nowrap">
+                <span className="text-[10.5px] sm:text-[11px] font-bold text-gray-900">Apple Pay</span>
+                <span className="text-[9px] text-gray-500 font-medium mt-0.5">애플페이</span>
+              </div>
+              <div className="flex flex-col items-center justify-center px-1 py-2 rounded-xl bg-gray-50 border border-gray-200 whitespace-nowrap">
+                <span className="text-[10.5px] sm:text-[11px] font-bold text-gray-700">모든 카드</span>
+                <span className="text-[9px] text-gray-500 font-medium mt-0.5">앱카드지원</span>
+              </div>
+            </div>
+            <p className="text-[11px] text-gray-400 mt-2 text-center">
+              * 토스페이먼츠 보안 결제창을 통해 카드번호 입력 없이 앱에서 원클릭으로 결제됩니다.
+            </p>
+          </div>
+
+          {/* ── 1번 개선: 해외 결제(Stripe) 옵션 접이식 토글 ── */}
+          <div className="mt-4 bg-white rounded-2xl p-4 border border-gray-200/70 shadow-xs">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-semibold text-gray-700">
               <Globe className="w-4 h-4 text-purple-600" />
@@ -1031,20 +1041,21 @@ export default function PricingPage() {
           )}
         </div>
 
-        {/* Trust Badges Footer */}
-        <div className="mt-6 text-center space-y-2">
-          <div className="flex items-center justify-center gap-4 text-xs text-gray-400">
-            <span className="flex items-center gap-1">
-              <Lock className="w-3.5 h-3.5 text-gray-400" />
-              256-bit SSL 암호화 결제
-            </span>
-            <span>|</span>
-            <span className="flex items-center gap-1">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-              토스페이먼츠 공식 안전 PG
-            </span>
-            <span>|</span>
-            <span>결제 즉시 분석 시작</span>
+          {/* Trust Badges Footer */}
+          <div className="mt-6 text-center space-y-2">
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-gray-400">
+              <span className="flex items-center gap-1">
+                <Lock className="w-3.5 h-3.5 text-gray-400" />
+                256-bit SSL 암호화 결제
+              </span>
+              <span className="hidden sm:inline">|</span>
+              <span className="flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                토스페이먼츠 공식 안전 PG
+              </span>
+              <span className="hidden sm:inline">|</span>
+              <span>결제 즉시 분석 시작</span>
+            </div>
           </div>
         </div>
       </div>
